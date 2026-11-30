@@ -871,7 +871,7 @@ function panelHtml(D, c) {
     const tot = arr.reduce((x, y) => x + y, 0);
     const ss = arr.map((v, i) => (v === m ? i + 1 : 0)).filter(Boolean);
     if (m === tot) return m === 1 ? `Just once, in ${seaA(ss[0])}.` : `All ${m} in ${seaA(ss[0])}.`;
-    return ss.length === 1 ? `Most in ${seaA(ss[0])}, with ${m}.` : `Most in ${join(ss.map((n) => seaA(n)))}, ${m} each.`;
+    return ss.length === 1 ? `Most in ${seaA(ss[0])}, with ${m}.` : `Most in seasons ${join(ss.map((n) => seaA(n, String(n))))}, ${m} each.`;
   };
   // The longest run that can be trusted as one conversation. Only if a pair has none does another stand in, with a warning.
   const runs = c.runs || [];
