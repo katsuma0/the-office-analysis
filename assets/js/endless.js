@@ -310,6 +310,11 @@ async function start(D, type, level, root) {
       onAnswer(i, right, repeat) {
         run.picked = i;
         requestAnimationFrame(() => $$('.hbars', main).forEach((h) => h.classList.add('go')));
+        // Names in the question turn into links only now: before the answer, a link would give it away.
+        for (const [sel, h] of Object.entries(R.after || {})) {
+          const n = $(sel, main);
+          if (n) n.innerHTML = h;
+        }
         if (repeat) return;
         const before = rankOf(total(L));
         const gain = right ? award(level, run.streak) : 0;
@@ -389,14 +394,64 @@ const epBlock = (e, extra = '') => `<div class="qz-ep">
     <p class="qz-ep-m"><span>${epCode(e)}</span><span>Aired ${fmt.date(e.date)}</span><span><span class="rating">${fmt.dec(e.r)}</span> on IMDb</span>${extra}</p>
   </div>`;
 const line = (t) => `<blockquote class="qz-line"><p>${esc(t)}</p></blockquote>`;
-const youPicked = (q, i, right, f = (c) => c.t) => (right ? '' : `<p class="qz-aside">You picked ${esc(f(q.choices[i]))}.</p>`);
-const sameSeason = (D, q) => {
+const sameSeason = (D, q, linked = false) => {
   const s = q.choices.map((c) => D.episodes[c.ep].s);
-  return s.every((x) => x === s[0]) ? ` All four are from season ${s[0]}.` : '';
+  return s.every((x) => x === s[0]) ? ` All four are from ${linked ? seasonLink(s[0]) : `season ${s[0]}`}.` : '';
 };
+const seasonLink = (n) => `<a href="#/season/${n}">season ${n}</a>`;
+const charLink = (k) => (hasPage(k) ? `<a href="#/character/${slug(k)}">${esc(k)}</a>` : esc(k));
+// Only the directors and writers in D.people have a page.
+let people = null;
+const personLink = (n) => (people?.[slug(n)] ? `<a href="#/person/${slug(n)}">${esc(n)}</a>` : esc(n));
+const charHref = (r) => (hasPage(r.label) ? `#/character/${slug(r.label)}` : null);
+// A wrong pick is named too: an episode goes to its page, a person to theirs when they have one.
+const youPicked = (q, i, right) => {
+  if (right) return '';
+  const c = q.choices[i];
+  return `<p class="qz-aside">You picked ${c.ep != null ? `<a href="#/episode/${c.ep}">${esc(c.t)}</a>` : personLink(c.t)}.</p>`;
+};
+
+// Free text from the storyline bank: episode titles in curly quotes, the characters with a page, and the people
+// in D.people become links. A name followed by another capitalised word ("Robert Dunder", "Michael Scott Paper
+// Company") is somebody or something else and stays text. Each page is linked once per call.
+let namer = null;
+function linkNames(D, text) {
+  if (!namer) {
+    const href = new Map();
+    for (const c of D.characters) {
+      href.set(c.name, `#/character/${slug(c.key)}`);
+      href.set(c.key, `#/character/${slug(c.key)}`);
+    }
+    for (const x of Object.values(D.people)) if (!href.has(x.name)) href.set(x.name, `#/person/${x.slug}`);
+    const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const alts = [...href.keys()].sort((a, b) => b.length - a.length).map(reEsc).join('|');
+    const title = (t) => t.replace(/’/g, "'").toLowerCase();
+    namer = { href, title, eps: new Map(D.episodes.map((e) => [title(e.t), e])), re: new RegExp(`“([^”]+)”|\\b(${alts})\\b(?!\\s+[A-Z])`, 'g') };
+  }
+  const used = new Set();
+  let out = '';
+  let at = 0;
+  for (const m of text.matchAll(namer.re)) {
+    let h = null;
+    let html = '';
+    if (m[1] != null) {
+      const e = namer.eps.get(namer.title(m[1]));
+      if (e) { h = `#/episode/${e.id}`; html = `“<a href="${h}">${esc(m[1])}</a>”`; }
+    } else {
+      h = namer.href.get(m[2]);
+      html = `<a href="${h}">${esc(m[2])}</a>`;
+    }
+    if (!h || used.has(h)) continue;
+    used.add(h);
+    out += esc(text.slice(at, m.index)) + html;
+    at = m.index + m[0].length;
+  }
+  return out + esc(text.slice(at));
+}
 
 function render(D, q) {
   castKeys ??= new Set(D.characters.map((c) => c.key));
+  people ??= D.people;
   const E = D.episodes;
   const e = E[q.ep];
   switch (q.type) {
@@ -416,6 +471,7 @@ function render(D, q) {
       return {
         one: true,
         body: `${line(q.line.t)}<p class="qz-ask">${esc(q.line.k)} said it. Which episode?${sameSeason(D, q)}</p>`,
+        after: { '.qz-ask': `${charLink(q.line.k)} said it. Which episode?${sameSeason(D, q, true)}` },
         ask: 'Which episode?', choice: tOpt, rightTag: 'The episode',
         reveal: (i, right) => `${epBlock(e)}${youPicked(q, i, right)}`,
         say: () => `It’s ${e.t}, season ${e.s}.`,
@@ -425,6 +481,7 @@ function render(D, q) {
         one: true,
         body: `<blockquote class="qz-line eq-start"><p>${esc(q.start)} <span class="eq-gap" aria-label="blank">…</span></p></blockquote>
           <p class="qz-ask">${esc(q.k)}${q.level === 'easy' ? `, in “${esc(e.t)}”` : ''}. How does it end?</p>`,
+        after: { '.qz-ask': `${charLink(q.k)}${q.level === 'easy' ? `, in “${epLink(e)}”` : ''}. How does it end?` },
         ask: 'How does it end?', choice: (c) => `<span class="qz-opt-l">…${esc(c.t)}</span>`, rightTag: 'How it ends',
         reveal: () => `<p class="eq-full">“${esc(q.start)} <mark>${esc(q.choices[q.answer].t)}</mark>”</p>
           <p class="qz-who">${who(q.k)}, in ${epLink(e)} <span class="qz-code">${epCode(e)}</span>.</p>`,
@@ -435,6 +492,7 @@ function render(D, q) {
         one: true,
         body: `<div class="script eq-script">${q.rows.map(([k, t]) => `<div class="ln"><span class="sp"><i class="dot" style="background:${color(k)}"></i>${esc(k)}</span><span class="tx">${esc(t)}</span></div>`).join('')}</div>
           <p class="qz-ask">Which episode starts like this?${sameSeason(D, q)}</p>`,
+        after: { '.qz-ask': `Which episode starts like this?${sameSeason(D, q, true)}` },
         ask: 'Which episode starts like this?', choice: tOpt, rightTag: 'The episode',
         reveal: (i, right) => `${epBlock(e)}${youPicked(q, i, right)}`,
         say: () => `It’s ${e.t}.`,
@@ -444,6 +502,7 @@ function render(D, q) {
         one: true,
         body: `<p class="qz-sr">The words:</p><div class="qz-tiles">${q.words.map((w, j) => `<span class="qz-tile" style="--d:${(0.05 + j * 0.09).toFixed(2)}s"><b>${esc(w.w)}</b><small hidden>${fmt.times(w.n)}</small></span>`).join('')}</div>
           <p class="qz-ask">One episode says these far more than the rest of the show. Which?${sameSeason(D, q)}</p>`,
+        after: { '.qz-ask': `One episode says these far more than the rest of the show. Which?${sameSeason(D, q, true)}` },
         ask: 'Which episode?', choice: tOpt, rightTag: 'The episode',
         reveal: (i, right) => { requestAnimationFrame(() => $$('.eq-words .qz-tile small').forEach((s) => (s.hidden = false))); return `${epBlock(e)}${youPicked(q, i, right)}`; },
         say: () => `It’s ${e.t}.`,
@@ -453,6 +512,7 @@ function render(D, q) {
       return {
         body: `<blockquote class="qz-line"><p>${parts.join('<span class="eq-gap" aria-label="blank">____</span>')}</p></blockquote>
           <p class="qz-ask">${esc(q.k)} said it${q.level === 'easy' ? `, in “${esc(e.t)}”` : ''}. Who goes in the blank?</p>`,
+        after: { '.qz-ask': `${charLink(q.k)} said it${q.level === 'easy' ? `, in “${epLink(e)}”` : ''}. Who goes in the blank?` },
         ask: 'Who goes in the blank?', choice: kOpt, rightTag: 'In the blank',
         reveal: () => `<p class="eq-full">“${parts.join(`<mark>${esc(q.who.split(' ')[0])}</mark>`)}”</p>
           <p class="qz-who">${who(q.k)} about ${who(q.who)}, in ${epLink(e)} <span class="qz-code">${epCode(e)}</span>.</p>`,
@@ -466,8 +526,9 @@ function render(D, q) {
       return {
         one: true,
         body: `<p class="eq-q">Which episode has ${esc(q.k)}’s ${q.last ? 'last' : 'first'} line?</p>${q.level === 'easy' ? '' : `<p class="qz-ask">${sameSeason(D, q).trim() || 'Four episodes.'}</p>`}`,
+        after: { '.eq-q': `Which episode has ${charLink(q.k)}’s ${q.last ? 'last' : 'first'} line?`, '.qz-ask': sameSeason(D, q, true).trim() || 'Four episodes.' },
         ask: `Which episode has ${q.k}’s ${q.last ? 'last' : 'first'} line?`, choice: tOpt, rightTag: q.last ? 'Last line' : 'First line',
-        reveal: (i, right) => `${epBlock(e)}${said ? `<p class="qz-board-note">${q.last ? 'The last thing' : 'The first thing'} ${esc(q.k)} says:</p>${said}` : ''}${youPicked(q, i, right)}`,
+        reveal: (i, right) => `${epBlock(e)}${said ? `<p class="qz-board-note">${q.last ? 'The last thing' : 'The first thing'} ${charLink(q.k)} says:</p>${said}` : ''}${youPicked(q, i, right)}`,
         say: () => `${e.t}.`,
       };
     }
@@ -475,8 +536,9 @@ function render(D, q) {
       return {
         one: true,
         body: `<p class="eq-q">${esc(q.q.q)}</p>`,
+        after: { '.eq-q': linkNames(D, q.q.q) },
         ask: q.q.q, choice: tOpt, rightTag: 'Right answer',
-        reveal: (i, right) => `<p class="eq-why">${esc(q.q.why)}</p>
+        reveal: (i, right) => `<p class="eq-why">${linkNames(D, q.q.why)}</p>
           <div class="script eq-script eq-cite"><div class="ln"><span class="sp"><i class="dot" style="background:${color(q.q.cite.k)}"></i>${esc(q.q.cite.k)}</span><span class="tx">${esc(q.q.cite.t)}</span></div></div>
           <p class="qz-who">From ${epLink(e)} <span class="qz-code">${epCode(e)}</span>.</p>${youPicked(q, i, right)}`,
         say: () => `The answer is ${q.choices[q.answer].t}.`,
@@ -485,9 +547,10 @@ function render(D, q) {
       const counts = q.present.map((k) => ({ label: k, v: e.c[D.codes[k]], color: color(k), dot: color(k) })).sort((a, b) => b.v - a.v);
       return {
         body: `<p class="eq-q">Who has no lines in “${esc(e.t)}”?</p><p class="qz-ask">${epCode(e)}. Three of these four talk in it.</p>`,
+        after: { '.eq-q': `Who has no lines in “${epLink(e)}”?` },
         ask: 'Who has no lines?', choice: kOpt, rightTag: 'No lines',
-        reveal: () => `<p class="qz-who">${who(q.k)} has no lines in ${epLink(e)}. ${(D.char[q.k].perSeason[e.s - 1] || 0) > 0 ? `${esc(q.k)} does talk in season ${e.s}, just not this week.` : `${esc(q.k)} has no lines in season ${e.s} at all.`}</p>
-          <p class="qz-board-note">The other three, by lines:</p>${hbars(counts, { fmtv: (v) => fmt.int(v) })}
+        reveal: () => `<p class="qz-who">${who(q.k)} has no lines in ${epLink(e)}. ${(D.char[q.k].perSeason[e.s - 1] || 0) > 0 ? `${esc(q.k)} does talk in ${seasonLink(e.s)}, just not this week.` : `${esc(q.k)} has no lines in ${seasonLink(e.s)} at all.`}</p>
+          <p class="qz-board-note">The other three, by lines:</p>${hbars(counts, { fmtv: (v) => fmt.int(v), href: charHref })}
           <p class="qz-board-note">No lines isn’t the same as not there: people sit in the background all the time.</p>`,
         say: () => `${q.k} has no lines in ${e.t}.`,
       };
@@ -495,9 +558,10 @@ function render(D, q) {
     case 'talk':
       return {
         body: `<p class="eq-q">Who has the most lines in “${esc(e.t)}”?</p><p class="qz-ask">${epCode(e)}.</p>`,
+        after: { '.eq-q': `Who has the most lines in “${epLink(e)}”?` },
         ask: 'Who has the most lines?', choice: kOpt, rightTag: 'Most lines',
         reveal: () => `<p class="qz-who">${who(q.counts[0].k)}, with ${fmt.plural(q.counts[0].n, 'line')} in ${epLink(e)}.</p>
-          ${hbars(q.counts.map((c) => ({ label: c.k, v: c.n, color: color(c.k), dot: color(c.k) })), { fmtv: (v) => fmt.int(v) })}`,
+          ${hbars(q.counts.map((c) => ({ label: c.k, v: c.n, color: color(c.k), dot: color(c.k) })), { fmtv: (v) => fmt.int(v), href: charHref })}`,
         say: () => `${q.counts[0].k}, with ${q.counts[0].n} lines.`,
       };
     case 'order': {
@@ -515,6 +579,7 @@ function render(D, q) {
       return {
         one: true,
         body: `<p class="eq-q">Which of these has the highest IMDb rating?</p>${q.level === 'hard' ? `<p class="qz-ask">All four are from season ${e.s}.</p>` : ''}`,
+        after: { '.qz-ask': `All four are from ${seasonLink(e.s)}.` },
         ask: 'Which rates highest?', choice: tOpt, rightTag: 'Rated highest',
         reveal: () => `<ol class="eq-list">${eps.map((x) => `<li${x.id === e.id ? ' class="on"' : ''}><a href="#/episode/${x.id}">${esc(x.t)}</a><span><span class="rating">${fmt.dec(x.r)}</span> · ${fmt.int(x.votes)} votes</span></li>`).join('')}</ol>`,
         say: () => `${e.t}, at ${fmt.dec(e.r)}.`,
@@ -527,9 +592,10 @@ function render(D, q) {
       return {
         one: true,
         body: `<p class="eq-q">${esc(ask)}</p><p class="qz-ask">${epCode(e)}.</p>`,
+        after: { '.eq-q': `${q.cast ? 'Which cast member' : 'Who'} ${verb} “${epLink(e)}”?` },
         ask, rightTag: verb[0].toUpperCase() + verb.slice(1),
         choice: q.cast ? (c) => `<span class="qz-opt-l"><i class="dot" style="background:${color(c.k)}"></i><span>${esc(c.t)}<small class="eq-plays">plays ${esc(c.k)}</small></span></span>` : tOpt,
-        reveal: (i, right) => `<p class="qz-who"><a href="#/person/${slug(q.person)}">${esc(q.person)}</a> ${verb} ${epLink(e)}${crew.length > 1 ? `, with ${esc(crew.filter((p) => p !== q.person).join(' and '))}` : ''}.</p>${youPicked(q, i, right)}`,
+        reveal: (i, right) => `<p class="qz-who">${personLink(q.person)} ${verb} ${epLink(e)}${crew.length > 1 ? `, with ${crew.filter((p) => p !== q.person).map(personLink).join(' and ')}` : ''}.</p>${youPicked(q, i, right)}`,
         say: () => `${q.person} ${verb} it.`,
       };
     }
