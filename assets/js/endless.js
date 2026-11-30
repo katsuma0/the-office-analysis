@@ -404,18 +404,20 @@ const charLink = (k) => (hasPage(k) ? `<a href="#/character/${slug(k)}">${esc(k)
 let people = null;
 const personLink = (n) => (people?.[slug(n)] ? `<a href="#/person/${slug(n)}">${esc(n)}</a>` : esc(n));
 const charHref = (r) => (hasPage(r.label) ? `#/character/${slug(r.label)}` : null);
-// A wrong pick is named too: an episode goes to its page, a person to theirs when they have one.
+// A wrong pick is named too: an episode goes to its page, a character or person to theirs when they have one.
+// Storyline choices spell characters either way ("Dwight", "Jan Levinson"), so they go through the namer's map.
 const youPicked = (q, i, right) => {
   if (right) return '';
   const c = q.choices[i];
-  return `<p class="qz-aside">You picked ${c.ep != null ? `<a href="#/episode/${c.ep}">${esc(c.t)}</a>` : personLink(c.t)}.</p>`;
+  const h = c.ep != null ? `#/episode/${c.ep}` : namer?.href.get(c.t);
+  return `<p class="qz-aside">You picked ${h ? `<a href="${h}">${esc(c.t)}</a>` : personLink(c.t)}.</p>`;
 };
 
 // Free text from the storyline bank: episode titles in curly quotes, the characters with a page, and the people
 // in D.people become links. A name followed by another capitalised word ("Robert Dunder", "Michael Scott Paper
 // Company") is somebody or something else and stays text. Each page is linked once per call.
 let namer = null;
-function linkNames(D, text) {
+function nameMap(D) {
   if (!namer) {
     const href = new Map();
     for (const c of D.characters) {
@@ -428,6 +430,10 @@ function linkNames(D, text) {
     const title = (t) => t.replace(/’/g, "'").toLowerCase();
     namer = { href, title, eps: new Map(D.episodes.map((e) => [title(e.t), e])), re: new RegExp(`“([^”]+)”|\\b(${alts})\\b(?!\\s+[A-Z])`, 'g') };
   }
+  return namer;
+}
+function linkNames(D, text) {
+  nameMap(D);
   const used = new Set();
   let out = '';
   let at = 0;
@@ -452,6 +458,7 @@ function linkNames(D, text) {
 function render(D, q) {
   castKeys ??= new Set(D.characters.map((c) => c.key));
   people ??= D.people;
+  nameMap(D);
   const E = D.episodes;
   const e = E[q.ep];
   switch (q.type) {
