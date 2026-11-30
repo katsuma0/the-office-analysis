@@ -2610,6 +2610,12 @@ a.chip:active, button.chip:active { transform: scale(.96); transition-duration: 
 .pager a.next > small::after { content: "\2192"; margin-left: 6px; }
 .pager a:not(.next):is(:hover, :active, :focus-visible) > small::before { transform: translateX(-4px); }
 .pager a.next:is(:hover, :active, :focus-visible) > small::after { transform: translateX(4px); }
+/* On a phone these labels fill their half card: an arrow wraps them or lands on a line of its own and the two
+   cards stop matching, so they go without. */
+@media (max-width: 700px) {
+  .pager:is(.ep-pager, .pp-pager) a > small::before,
+  .pager:is(.ep-pager, .pp-pager) a > small::after { content: none; }
+}
 /* Back to top fades and rises in, and sinks out the same way. While it is away it can't be tabbed to or tapped. */
 .to-top { opacity: 0; translate: 0 10px; visibility: hidden; transition: opacity .2s var(--ease), translate .2s var(--ease), transform .2s var(--ease), border-color .2s, visibility 0s .2s; }
 .to-top.show { opacity: 1; translate: 0 0; visibility: visible; transition: opacity .25s var(--ease), translate .25s var(--ease), transform .2s var(--ease), border-color .2s, visibility 0s; }
