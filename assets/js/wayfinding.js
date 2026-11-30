@@ -7,6 +7,15 @@ import { GROUPS, PAGES, SPOTS, OLD } from './sitemap.js';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
+// The clip-path that cuts a layer down to one thing inside it. Both are measured where they are drawn: widths
+// here are fractions of a pixel, and offsetLeft rounds them, which left a cut up to a pixel off its target.
+const cutTo = (layer, el, round) => {
+  const b = layer.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  const px = (v) => `${Math.max(0, v).toFixed(2)}px`;
+  return `inset(${px(r.top - b.top)} ${px(b.right - r.right)} ${px(b.bottom - r.bottom)} ${px(r.left - b.left)} round ${round})`;
+};
+
 // ---------------------------------------------------------------- top nav and phone menu
 
 const lens = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>';
@@ -109,7 +118,7 @@ function laptopNav() {
     // From nowhere it fades in where it is wanted. It only slides when it has somewhere to slide from.
     const snap = !lit || again;
     hl.classList.toggle('snap', snap);
-    hl.firstElementChild.style.clipPath = `inset(${a.offsetTop}px ${nav.offsetWidth - a.offsetLeft - a.offsetWidth}px ${nav.offsetHeight - a.offsetTop - a.offsetHeight}px ${a.offsetLeft}px round 999px)`;
+    hl.firstElementChild.style.clipPath = cutTo(hl, a, '999px');
     if (snap) void hl.offsetWidth;
     hl.classList.remove('snap');
     hl.classList.add('show');
@@ -419,15 +428,33 @@ export function sectionBar(app, route, onLeave) {
   const bar = document.createElement('nav');
   bar.className = 'subnav secbar';
   bar.setAttribute('aria-label', 'On this page');
+  // .sec-hl is a second, lit copy of the pills, laid over the first and cut down to the current one. Moving
+  // the cut is what slides the highlight from pill to pill, and the words change colour as it passes over them.
   bar.innerHTML = `<div class="wrap"><span class="label">On this page</span><div class="pills scroll">${ids
-    .map((id) => `<a class="pill" href="#${route}@${id}">${esc(el(id).dataset.sec)}</a>`).join('')}</div></div>`;
+    .map((id) => `<a class="pill" href="#${route}@${id}">${esc(el(id).dataset.sec)}</a>`).join('')}<div class="sec-hl" aria-hidden="true">${ids
+    .map((id) => `<span class="pill">${esc(el(id).dataset.sec)}</span>`).join('')}</div></div></div>`;
   // Sticky only holds for as long as its parent is on screen, so the bar has to sit directly in the page.
   let head = $('.page-head', page);
   while (head && head.parentElement !== page) head = head.parentElement;
   if (head) head.after(bar); else page.prepend(bar);
 
   const sc = $('.pills', bar);
-  const pills = $$('.pill', bar);
+  const pills = $$('a.pill', bar);
+  const hl = $('.sec-hl', bar);
+  let lit = false;
+  const light = (i, snap) => {
+    // Measured on the copy's own pill: it is in the same place as the real one and never lifts on hover.
+    const p = hl.children[i];
+    if (!p) { hl.classList.remove('show'); lit = false; return; }
+    // The first time, and after the pills have changed size, it is put in place. It slides only from pill to pill.
+    const jump = snap || !lit;
+    hl.classList.toggle('snap', jump);
+    hl.style.clipPath = cutTo(hl, p, '999px');
+    if (jump) void hl.offsetWidth;
+    hl.classList.remove('snap');
+    hl.classList.add('show');
+    lit = true;
+  };
   const fade = () => sc.classList.toggle('at-end', sc.scrollLeft + sc.clientWidth >= sc.scrollWidth - 2);
   sc.addEventListener('scroll', fade, { passive: true });
 
@@ -452,16 +479,22 @@ export function sectionBar(app, route, onLeave) {
       p.classList.toggle('on', i === now);
       if (i === now) p.setAttribute('aria-current', 'true'); else p.removeAttribute('aria-current');
     });
+    light(now);
+    // On a phone the bar is wider than the screen. Bring the current pill to the middle of it by scrolling the
+    // bar itself; scrollIntoView on the pill would move the page as well.
     const p = pills[now];
     if (p) sc.scrollTo({ left: p.offsetLeft - (sc.clientWidth - p.offsetWidth) / 2, behavior: reduce.matches ? 'auto' : 'smooth' });
     fade();
   };
   let tick = 0;
   const onScroll = () => { if (!tick) tick = requestAnimationFrame(() => { tick = 0; spy(); }); };
+  // The pills change width when the window does and when the web font arrives; the cut is measured again.
+  const onResize = () => { onScroll(); light(cur, true); };
   addEventListener('scroll', onScroll, { passive: true });
-  addEventListener('resize', onScroll);
-  onLeave(() => { removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); });
+  addEventListener('resize', onResize);
+  onLeave(() => { removeEventListener('scroll', onScroll); removeEventListener('resize', onResize); });
   requestAnimationFrame(() => { spy(); fade(); });
+  document.fonts?.ready.then(() => { if (bar.isConnected) light(cur, true); });
 
   bar.addEventListener('click', (e) => {
     const a = e.target.closest('a.pill');

@@ -1964,7 +1964,6 @@ details.tv .table-wrap { overflow-y: auto; }
 /* "On this page": jump links to a long page's sections, stuck under the header. */
 .secbar .pills.scroll.at-end { mask-image: none; -webkit-mask-image: none; }
 .secbar .pill { padding: 6px 13px; }
-.secbar .pill.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 @media (max-width: 700px) { .secbar .label { display: none; } .secbar { padding: 8px 0; } }
 [data-sec]:focus { outline: none; }
 
@@ -2567,6 +2566,23 @@ a.tk-pair:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px;
 .np-sec a.np-lead { font-weight: 600; color: var(--ink); margin-bottom: 9px; }
 .np-sec[data-for="quiz"] { background: linear-gradient(var(--line), var(--line)) 8px 46px / calc(100% - 16px) 1px no-repeat; }
 
+/* ---------------------------------------------------------------- jump bar (wayfinding.js sectionBar)
+
+   The highlight of the current section slides from pill to pill. .sec-hl is a lit copy of the pills laid over
+   the real ones and clipped to the current one; the clip is what moves. The real pill under it keeps its plain
+   colours, so nothing but the clip changes. */
+.secbar .pills.scroll { position: relative; }
+.secbar a.pill.on { background: var(--surface); color: var(--ink-2); border-color: var(--line); }
+.sec-hl {
+  position: absolute; left: 0; top: 0; display: flex; gap: 6px; width: max-content; padding: 2px; pointer-events: none;
+  opacity: 0; clip-path: inset(0 100% 0 0 round 999px); transition: clip-path .3s var(--ease), opacity .2s;
+}
+.sec-hl.show { opacity: 1; }
+.sec-hl.snap { transition: none; }
+.sec-hl .pill { flex: none; background: var(--ink); color: var(--bg); border-color: var(--ink); }
+/* The ring sits just outside the pill, in the 2px the scroller leaves round them, so the lit copy can't cover it. */
+.secbar .pills.scroll a.pill:focus-visible { outline-offset: 0; }
+
 /* ---------------------------------------------------------------- reduced motion
 
    The rule near the top of this file already cuts every transition to nothing. These put a plain fade back
@@ -2579,4 +2595,5 @@ a.tk-pair:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px;
   /* The nav highlight and the panel jump to where they are wanted. Both still fade in and out. */
   .nav-hl { transition-duration: .15s !important; }
   .np-cut, .np.open .np-cut { transform: none; transition: opacity .15s !important; }
+  .sec-hl { transition: opacity .15s !important; }
 }
