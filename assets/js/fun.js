@@ -19,13 +19,15 @@ function hashAnchor() {
   return h.split('@')[1];
 }
 
+// The two pages' names and addresses, as the sitemap has them.
+const PG = Object.fromEntries(PAGES.map((p) => [p.key, p]));
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-// A click on a link to a marked spot of the page already showing (route is "/dundies" or "/couples"). The router
+// A click on a link to a marked spot of the page already showing (`page` is its entry in the sitemap). The router
 // scrolls to it when the address changes. When the link is to the spot already in the address nothing changes, no
 // hashchange fires and the router never hears of it, so `same` tells the page to make the trip by hand.
-function spotLink(ev, root, route) {
+function spotLink(ev, root, page) {
   if (ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return null;
-  const a = ev.target.closest?.(`a[href^="#${route}@"]`);
+  const a = ev.target.closest?.(`a[href^="${page.h}@"]`);
   if (!a) return null;
   const href = a.getAttribute('href');
   const el = document.getElementById(href.split('@')[1]);
@@ -431,7 +433,7 @@ function fillReal(app, rows, cer, ci) {
 
 async function share(btn) {
   const id = btn.dataset.id;
-  const url = `${location.origin}${location.pathname}#/dundies@${id}`;
+  const url = `${location.origin}${location.pathname}${PG.dundies.h}@${id}`;
   const label = btn.querySelector('span');
   const say = (t) => {
     if (!label) return;
@@ -441,7 +443,7 @@ async function share(btn) {
     btn._t = setTimeout(() => { label.textContent = 'Share this Dundie'; btn.classList.remove('done'); }, 2200);
   };
   if (navigator.share && matchMedia('(hover: none)').matches) {
-    try { await navigator.share({ title: 'The Dundies', text: btn.dataset.t, url }); } catch (e) { /* closed the sheet */ }
+    try { await navigator.share({ title: PG.dundies.name, text: btn.dataset.t, url }); } catch (e) { /* closed the sheet */ }
     return;
   }
   try {
@@ -501,11 +503,11 @@ export function dundies(D, lines) {
   const hasStage = list.some((a) => STAGE[a.id]);
 
   return {
-    title: 'The Dundies',
+    title: PG.dundies.name,
     html: `
     <section class="wrap page-head dn-hero">
       <div>
-        <p class="eyebrow">The Dundies</p>
+        <p class="eyebrow">${esc(PG.dundies.name)}</p>
         <h1>The Dundies, <em>by transcript.</em></h1>
         <p class="lede">Michael hands out Dundies every year, whether anyone wants one or not. I went through all ${fmt.int(D.totals.lines)} lines of the fan transcript and gave out ${nw(list.length)} more.</p>
       </div>
@@ -513,7 +515,7 @@ export function dundies(D, lines) {
       <nav class="dn-index" aria-label="The Data Dundies, by number">
         <ol style="--half:${Math.ceil(list.length / 2)};--third:${Math.ceil(list.length / 3)}">${list.map((a, i) => {
     const k = a.k || a.board[0].k;
-    return `<li><a class="dn-ix" href="#/dundies@${esc(a.id)}"><span class="dn-ix-n">${i + 1}</span><span class="dn-ix-a">${esc(a.award)}</span><span class="dn-ix-w"><i class="dot" style="background:${color(k)}"></i>${esc(k)}</span></a></li>`;
+    return `<li><a class="dn-ix" href="${PG.dundies.h}@${esc(a.id)}"><span class="dn-ix-n">${i + 1}</span><span class="dn-ix-a">${esc(a.award)}</span><span class="dn-ix-w"><i class="dot" style="background:${color(k)}"></i>${esc(k)}</span></a></li>`;
   }).join('')}</ol>
       </nav>
     </section>
@@ -551,7 +553,7 @@ export function dundies(D, lines) {
       root.addEventListener('click', (ev) => {
         const b = ev.target.closest('.dn-share');
         if (b) { share(b); return; }
-        const to = spotLink(ev, root, '/dundies');
+        const to = spotLink(ev, root, PG.dundies);
         if (to?.same) {
           ev.preventDefault();
           to.el.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
@@ -580,7 +582,7 @@ export function dundies(D, lines) {
       };
       const onHash = () => {
         if (!root.isConnected) { removeEventListener('hashchange', onHash); return; }
-        if (!location.hash.startsWith('#/dundies')) return;
+        if (!location.hash.startsWith(PG.dundies.h)) return;
         const el = spot();
         light(el);
         // Back and Forward leave focus where it was; only a link the reader just followed moves it.
@@ -614,17 +616,21 @@ const epT = (D, t) => {
   const e = D.episodes.find((x) => x.t === t);
   return e ? epA(D, e.id) : `“${esc(t)}”`;
 };
+// An episode named in passing, in the sentence's own words and without the quotes a title gets.
+const epW = (D, e, text) => (e ? `<a href="#/episode/${e.id}">${esc(text)}</a>` : esc(text));
+const epNamed = (D, t, text = t) => epW(D, D.episodes.find((x) => x.t === t), text);
+const seaA = (n, text = `season ${n}`) => `<a href="#/season/${n}">${esc(text)}</a>`;
 const BLURB = {
-  'jim-pam': () => 'A teapot, Casino Night, a gas station in the rain.',
+  'jim-pam': (D) => `A teapot, ${epNamed(D, 'Casino Night')}, a gas station in the rain.`,
   'michael-holly': (D) => `She arrives in ${epT(D, 'Goodbye, Toby')}, gets sent to Nashua, comes back, and he follows her to Colorado.`,
   'michael-jan': (D) => `Corporate, then the condo, the candles and ${epT(D, 'Dinner Party')}.`,
-  'dwight-angela': () => 'Sprinkles, the Senator, and a wedding in the Finale.',
-  'andy-erin': () => 'The Nard Dog and the receptionist. In season 9 he takes a boat trip and is gone for three months.',
-  'jim-karen': () => 'Stamford, the merger, and a job interview in New York.',
+  'dwight-angela': (D) => `Sprinkles, the Senator, and a wedding in the ${epNamed(D, 'Finale')}.`,
+  'andy-erin': () => `The Nard Dog and the receptionist. In ${seaA(9)} he takes a boat trip and is gone for three months.`,
+  'jim-karen': (D) => `Stamford, ${epNamed(D, 'The Merger', 'the merger')}, and a job interview in New York.`,
   'pam-roy': () => 'Engaged since before the cameras showed up. She calls off the wedding.',
-  'andy-angela': () => 'He proposes in the season 4 finale. Phyllis says something at Christmas.',
-  'ryan-kelly': () => 'On, off, on, off, and in the Finale, gone together.',
-  'erin-pete': (D) => `Plop. Season 9. Not Jim’s brother Pete from ${epT(D, 'Employee Transfer')}, who’s kept separate.`,
+  'andy-angela': (D) => `He proposes in the ${epW(D, D.episodes[D.seasons[3]?.last], 'season 4 finale')}. ${charA(D, 'Phyllis')} says something at Christmas.`,
+  'ryan-kelly': (D) => `On, off, on, off, and in the ${epNamed(D, 'Finale')}, gone together.`,
+  'erin-pete': (D) => `Plop. ${seaA(9, 'Season 9')}. Not ${charA(D, 'Jim')}’s brother Pete from ${epT(D, 'Employee Transfer')}, who’s kept separate.`,
   'michael-dwight': () => 'The World’s Best Boss and the Assistant to the Regional Manager.',
 };
 
@@ -641,6 +647,7 @@ const dots = (c) => {
   return `<span class="cp-dots" aria-hidden="true"><i class="dot" style="background:${ca}"></i><i class="dot" style="background:${cb}"></i></span>`;
 };
 const pairName = (c, amp = '&amp;') => `${esc(c.a)} ${amp} ${esc(c.b)}`;
+const pairHref = (c) => `${PG.couples.h}@${c.id}`;
 
 // A long two-person stretch only means a conversation if the transcript is in broadcast order.
 const inOrder = (D, id) => {
@@ -840,6 +847,9 @@ function stripChart(el, D, c) {
 
 // ---------------------------------------------------------------- Couples: one pair
 
+// The three cards are sections of the page for the jump bar, under the same ids whichever pair is showing. Names and
+// the longest conversation sit side by side on a wide screen, and the bar lights the later of two sections that have
+// both passed its line, so the second is marked on its title, a card's padding lower than the first.
 function panelHtml(D, c) {
   const { ca, cb } = pairColours(c);
   const E = D.episodes;
@@ -851,8 +861,8 @@ function panelHtml(D, c) {
     if (!m) return 'Never.';
     const tot = arr.reduce((x, y) => x + y, 0);
     const ss = arr.map((v, i) => (v === m ? i + 1 : 0)).filter(Boolean);
-    if (m === tot) return m === 1 ? `Just once, in season ${ss[0]}.` : `All ${m} in season ${ss[0]}.`;
-    return ss.length === 1 ? `Most in season ${ss[0]}, with ${m}.` : `Most in seasons ${join(ss.map(String))}, ${m} each.`;
+    if (m === tot) return m === 1 ? `Just once, in ${seaA(ss[0])}.` : `All ${m} in ${seaA(ss[0])}.`;
+    return ss.length === 1 ? `Most in ${seaA(ss[0])}, with ${m}.` : `Most in ${join(ss.map((n) => seaA(n)))}, ${m} each.`;
   };
   // The longest run that can be trusted as one conversation. Only if a pair has none does another stand in, with a warning.
   const runs = c.runs || [];
@@ -902,7 +912,7 @@ function panelHtml(D, c) {
       <div class="stat"><div class="stat-label">“I love you” lines</div><div class="stat-value cp-ily"><span>${c.ilyA}<small>${esc(c.a)}</small></span><span>${c.ilyB}<small>${esc(c.b)}</small></span></div><div class="stat-note">Said to anyone, over the whole show.</div></div>
     </div>
     <div class="grid g-7-5 mt cp-pair-grid">
-      <div class="card rv">
+      <div class="card rv" id="names" data-sec="Names">
         <h3 class="card-title">Saying each other’s name</h3>
         <p class="card-sub">Talking to each other or about each other, it all counts.</p>
         <div class="legend"><span><i class="sq" style="background:${ca}"></i>${esc(c.a)}, above the line</span><span><i class="sq" style="background:${cb}"></i>${esc(c.b)}, below</span></div>
@@ -910,13 +920,13 @@ function panelHtml(D, c) {
         <p class="cp-sr" aria-live="polite" data-live="mirror"></p>
       </div>
       <div class="card rv cp-runcard${stitched ? ' cp-stitched' : ''}" style="--d:.06s">
-        <h3 class="card-title">${stitched ? 'Their longest stretch' : 'Their longest conversation'}</h3>
+        <h3 class="card-title" id="longest" data-sec="Longest conversation">${stitched ? 'Their longest stretch' : 'Their longest conversation'}</h3>
         ${run && runE ? `<p class="card-sub"><b class="cp-runn">${run.n} lines</b> ${stitched ? 'in a row from just the two of them, in the transcript of' : 'with nobody else getting a word in, in'} ${epA(D, runE.id)}, <span class="cp-nw">${epCode(runE)}</span>.</p>
         <div class="script cp-run">${run.lines.map(([k, t]) => scriptLn(k, clip(t, 200))).join('')}${hidden > 0 ? `<div class="cp-gap"><span>${fmt.plural(hidden, 'more line')}</span></div>` : ''}${(run.end || []).map(([k, t]) => scriptLn(k, clip(t, 200))).join('')}</div>
         ${runNotes}` : '<p class="card-sub">No stretch where only the two of them talk.</p>'}
       </div>
     </div>
-    <div class="card rv mt">
+    <div class="card rv mt" id="episodes" data-sec="Every episode">
       <div class="card-head">
         <div>
           <h3 class="card-title">Every episode, both of them</h3>
@@ -931,8 +941,6 @@ function panelHtml(D, c) {
 
 function drawPanel(panel, D, c) {
   tip.hide();
-  // The id doubles as the anchor for #/couples@<pair>, which the router scrolls to.
-  panel.id = c.id;
   panel.setAttribute('aria-labelledby', `cp-tab-${c.id}`);
   panel.classList.remove('cp-enter');
   panel.innerHTML = panelHtml(D, c);
@@ -974,16 +982,24 @@ export function couples(D) {
   if (top) {
     const jpTop = top === jp;
     h1 = jpTop ? 'Jim and Pam, <em>as advertised.</em>' : 'The most intense pair <em>isn’t Jim and Pam.</em>';
-    lede = `${esc(top.a)} and ${esc(top.b)} go back and forth ${fmt.dec(top.perShared, 1)} times in an average episode they share`;
-    if (md && jp && md.perShared > jp.perShared && md !== top) lede += `; Michael and Dwight, who are not a couple, do ${fmt.dec(md.perShared, 1)}`;
+    // Each pair's name opens its panel, the first time the lede says it.
+    const said = new Set();
+    const and = (c) => {
+      const t = `${esc(c.a)} and ${esc(c.b)}`;
+      if (said.has(c.id)) return t;
+      said.add(c.id);
+      return `<a href="${pairHref(c)}">${t}</a>`;
+    };
+    lede = `${and(top)} go back and forth ${fmt.dec(top.perShared, 1)} times in an average episode they share`;
+    if (md && jp && md.perShared > jp.perShared && md !== top) lede += `; ${and(md)}, who are not a couple, do ${fmt.dec(md.perShared, 1)}`;
     lede += '.';
     if (top.clean < 10) {
       const [sh, cl] = nn(top.shared.length, top.clean);
       lede += ` It’s a small sample: they share ${sh} episodes, and only ${cl} of those transcripts are in order.`;
     }
     const inMost = (c) => `${c.shared.length} of the ${E.length} episodes`;
-    if (!jpTop && jp) lede += ` Jim and Pam manage ${fmt.dec(jp.perShared, 1)}${mostShared === jp ? `, but they’re both in ${inMost(jp)}` : ''}.`;
-    if (mostShared && (jpTop || mostShared !== jp)) lede += ` ${esc(mostShared.a)} and ${esc(mostShared.b)} are both in ${inMost(mostShared)}.`;
+    if (!jpTop && jp) lede += ` ${and(jp)} manage ${fmt.dec(jp.perShared, 1)}${mostShared === jp ? `, but they’re both in ${inMost(jp)}` : ''}.`;
+    if (mostShared && (jpTop || mostShared !== jp)) lede += ` ${and(mostShared)} are both in ${inMost(mostShared)}.`;
   }
 
   const sel0 = list.find((c) => c.id === MAIN[0]) || list[0];
@@ -992,8 +1008,12 @@ export function couples(D) {
   const maxPer = Math.max(1, ...list.map((c) => c.perShared));
   const byPer = [...list].sort((x, y) => y.perShared - x.perShared);
 
+  // Either order of the two names is the same pair.
+  const alias = Object.fromEntries(list.map((c) => [slug(`${c.b}-${c.a}`), c.id]));
+  const answers = SPOTS.find((x) => x.h === `${PG.dialogue.h}@answers`);
+
   const cols = [
-    { h: 'Pair', f: (c) => pairName(c) },
+    { h: 'Pair', f: (c) => `<a href="${pairHref(c)}">${pairName(c)}</a>` },
     { h: 'Shared', f: (c) => c.shared.length, r: 1 },
     { h: 'Clean', f: (c) => c.clean, r: 1 },
     { h: 'Back-and-forths', f: (c) => fmt.int(c.back), r: 1 },
@@ -1004,47 +1024,48 @@ export function couples(D) {
   ];
 
   return {
-    title: 'Couples Discount',
+    title: PG.couples.name,
     html: `
     <section class="wrap page-head">
-      <p class="eyebrow">Couples Discount</p>
+      <p class="eyebrow">${esc(PG.couples.name)}</p>
       <h1>${h1}</h1>
       <p class="lede">${lede}</p>
       ${discount ? `<p class="cp-named small muted">Named after ${epA(D, discount.id)}, ${epCode(discount)}.</p>` : ''}
     </section>
 
     <section class="wrap">
-      <div class="cp-chips">
-        ${groups.map((g, gi) => `<div class="cp-group"><p class="cp-glabel" id="cp-g${gi}">${esc(g.label)}</p><div class="pills" role="tablist" aria-labelledby="cp-g${gi}">${g.items.map((c) => `<button type="button" class="pill cp-chip${c === sel0 ? ' on' : ''}" role="tab" id="cp-tab-${c.id}" data-id="${c.id}" aria-selected="${c === sel0}" aria-controls="${sel0.id}" tabindex="${c === sel0 ? 0 : -1}">${dots(c)}${pairName(c)}</button>`).join('')}</div></div>`).join('')}
+      <div class="cp-chips" id="pairs" data-sec="The pairs">
+        ${groups.map((g, gi) => `<div class="cp-group"><p class="cp-glabel" id="cp-g${gi}">${esc(g.label)}</p><div class="pills" role="tablist" aria-labelledby="cp-g${gi}">${g.items.map((c) => `<button type="button" class="pill cp-chip${c === sel0 ? ' on' : ''}" role="tab" id="cp-tab-${c.id}" data-id="${c.id}" aria-selected="${c === sel0}" aria-controls="cp-panel" tabindex="${c === sel0 ? 0 : -1}">${dots(c)}${pairName(c)}</button>`).join('')}</div></div>`).join('')}
       </div>
-      <div class="cp-panel" id="${sel0.id}" role="tabpanel" aria-labelledby="cp-tab-${sel0.id}" data-panel="1"></div>
+      <div class="cp-tops" aria-hidden="true">${list.map((c) => `<i id="${c.id}" data-jump></i>`).join('')}</div>
+      <div class="cp-panel" id="cp-panel" role="tabpanel" aria-labelledby="cp-tab-${sel0.id}" data-panel="1"></div>
     </section>
 
-    <section class="section wrap">
+    <section class="section wrap" id="all-pairs" data-sec="All ${nw(list.length)} pairs">
       <div class="section-head"><div>
         <p class="eyebrow">Side by side</p>
         <h2>All ${nw(list.length)} pairs</h2>
-      </div></div>
+      </div>${answers ? `<a class="link-arrow cp-out" href="${answers.h}">${esc(PG.dialogue.name)}: ${esc(answers.t)}</a>` : ''}</div>
       <div class="grid g2">
         <div class="card rv">
           <h3 class="card-title">Back-and-forths per shared episode</h3>
           <p class="card-sub">One of them speaks, then the other, straight away. The small number is how many episodes that’s averaged over.</p>
-          <div class="cp-rank">${byPer.map((c, i) => `<button type="button" class="cp-row" data-id="${c.id}" style="--d:${(i * 0.04).toFixed(2)}s" aria-label="${esc(`${c.a} and ${c.b}: ${fmt.dec(c.perShared, 1)} per shared episode, over ${fmt.plural(c.clean, 'clean episode')}`)}">
+          <div class="cp-rank">${byPer.map((c, i) => `<a class="cp-row" href="${pairHref(c)}" style="--d:${(i * 0.04).toFixed(2)}s" aria-label="${esc(`${c.a} and ${c.b}: ${fmt.dec(c.perShared, 1)} per shared episode, over ${fmt.plural(c.clean, 'clean episode')}`)}">
             <span class="cp-rn">${dots(c)}<span>${pairName(c)}</span></span>
             <span class="cp-rt"><span style="width:${((c.perShared / maxPer) * 100).toFixed(1)}%"></span></span>
             <span class="cp-rv">${fmt.dec(c.perShared, 1)}<small>${c.clean}</small></span>
-          </button>`).join('')}</div>
+          </a>`).join('')}</div>
         </div>
         <div class="card rv" style="--d:.06s">
           <h3 class="card-title">Who says whose name</h3>
           <p class="card-sub">The first person’s count on the left, the second person’s on the right.</p>
           <div class="cp-fly">${bySaid.map((c, i) => {
             const { ca, cb } = pairColours(c);
-            return `<button type="button" class="cp-frow" data-id="${c.id}" style="--d:${(i * 0.04).toFixed(2)}s" aria-label="${esc(`${c.a} says ${c.b} ${fmt.times(c.aSays)}, ${c.b} says ${c.a} ${fmt.times(c.bSays)}`)}">
+            return `<a class="cp-frow" href="${pairHref(c)}" style="--d:${(i * 0.04).toFixed(2)}s" aria-label="${esc(`${c.a} says ${c.b} ${fmt.times(c.aSays)}, ${c.b} says ${c.a} ${fmt.times(c.bSays)}`)}">
               <span class="cp-fl"><b>${c.aSays}</b><span class="cp-ft"><span class="cp-fb" style="width:${((c.aSays / maxSaid) * 100).toFixed(1)}%;background:${ca}"></span></span></span>
               <span class="cp-fn">${pairName(c)}</span>
               <span class="cp-fr"><span class="cp-ft"><span class="cp-fb" style="width:${((c.bSays / maxSaid) * 100).toFixed(1)}%;background:${cb}"></span></span><b>${c.bSays}</b></span>
-            </button>`;
+            </a>`;
           }).join('')}</div>
         </div>
       </div>
@@ -1054,12 +1075,15 @@ export function couples(D) {
     after(app) {
       const root = app.firstElementChild || app;
       const panel = root.querySelector('[data-panel]');
+      const tops = root.querySelector('.cp-tops');
       const chips = [...root.querySelectorAll('.cp-chip')];
-      const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const here = () => location.hash.startsWith('#/couples');
+      const here = () => location.hash.startsWith(PG.couples.h);
+      const pick = (a) => (byId[a] ? a : alias[a] || null);
+      let cur = sel0.id;
 
-      // The router remembers scroll per route, but picking a pair rewrites the address to #/couples@<pair>, which it
-      // has never seen, so Back would land on the panel's top. Keep the reader's place in this history entry instead.
+      // Each history entry keeps the reader's place (cpY). The router's own memory of it is lost on a reload, and
+      // going Back between two pairs it restores the scroll before the panel has changed back, while the page is
+      // still the wrong height.
       const keep = () => {
         if (!root.isConnected || !here()) return;
         try { history.replaceState({ ...(history.state || {}), cpY: Math.round(scrollY) }, ''); } catch (e) { /* too many updates */ }
@@ -1075,27 +1099,43 @@ export function couples(D) {
       root.addEventListener('click', keep, true);
       root.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') keep(); }, true);
 
-      const select = (id, { scroll = false, push = true, focus = false } = {}) => {
+      const select = (id, { push = true, focus = false } = {}) => {
         const c = byId[id];
         if (!c || !panel) return;
+        cur = id;
         chips.forEach((b) => {
           const on = b.dataset.id === id;
           b.classList.toggle('on', on);
           b.setAttribute('aria-selected', String(on));
-          b.setAttribute('aria-controls', c.id);
           b.tabIndex = on ? 0 : -1;
           if (on && focus) b.focus();
         });
         drawPanel(panel, D, c);
         observe(panel);
-        if (push && here()) history.replaceState({ ...(history.state || {}) }, '', `#/couples@${id}`);
-        if (scroll) root.querySelector('.cp-chips')?.scrollIntoView({ behavior: reduce() ? 'auto' : 'smooth', block: 'start' });
+        if (push && here()) history.replaceState({ ...(history.state || {}) }, '', pairHref(c));
       };
+      let followed = '';
       root.addEventListener('click', (ev) => {
         const chip = ev.target.closest('.cp-chip');
         if (chip) { select(chip.dataset.id); return; }
-        const row = ev.target.closest('.cp-row, .cp-frow');
-        if (row) select(row.dataset.id, { scroll: true });
+        const to = spotLink(ev, root, PG.couples);
+        if (to?.same && to.el.parentElement === tops) {
+          // The pair already in the address: go up to its panel and bring it in again.
+          ev.preventDefault();
+          to.el.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
+          panel.classList.remove('cp-enter');
+          void panel.offsetWidth;
+          panel.classList.add('cp-enter');
+          focusOn(panel);
+          return;
+        }
+        if (to) followed = to.href;
+        // The jump bar writes the section it went to into the address. Put the pair back, so the address always
+        // says which pair is on screen and a reload shows the same one.
+        const a = hashAnchor();
+        if (here() && a && !pick(a) && document.getElementById(a)?.matches('[data-sec]')) {
+          try { history.replaceState(history.state, '', pairHref(byId[cur])); } catch (e) { /* Safari rations replaceState */ }
+        }
       });
       // Tabs: arrow keys move along all the chips (across the three groups) and pick as they go; Home and End jump.
       root.querySelector('.cp-chips')?.addEventListener('keydown', (ev) => {
@@ -1107,11 +1147,43 @@ export function couples(D) {
         select(chips[(to + chips.length) % chips.length].dataset.id, { focus: true });
       });
 
+      // A link to another pair, or Back and Forward between two: the router only scrolls (every pair has a mark at
+      // the head of the panel), so changing the panel is done here.
+      const onHash = () => {
+        if (!root.isConnected) { removeEventListener('hashchange', onHash); return; }
+        if (!here()) return;
+        const a = hashAnchor();
+        const byLink = location.hash === followed;
+        followed = '';
+        // A section of the page, or nothing this page knows: the pair on screen stays.
+        if (a && !pick(a)) return;
+        const id = pick(a) || sel0.id;
+        if (id !== cur) select(id, { push: false });
+        const y = history.state?.cpY;
+        if (Number.isFinite(y)) window.scrollTo({ top: y, behavior: 'instant' });
+        if (byLink) focusOn(panel);
+      };
+      addEventListener('hashchange', onHash);
+
       const anchor = hashAnchor();
-      select(byId[anchor] ? anchor : sel0.id, { push: false });
-      // Back to #/couples@<pair>: the router has just scrolled to the panel; put the reader where they were.
+      const first = pick(anchor);
+      if (first && first !== anchor) {
+        // The names the other way round (#/couples@pam-jim). The router is about to look for that id, so give it one,
+        // and put the usual spelling in the address.
+        tops.insertAdjacentHTML('beforeend', `<i id="${esc(anchor)}" data-jump></i>`);
+        try { history.replaceState(history.state, '', pairHref(byId[first])); } catch (e) { /* Safari rations replaceState */ }
+      }
+      select(first || sel0.id, { push: false });
+      // A reload, or Back from another page: put the reader where they were. On a reload the router has just started
+      // holding the page on the pair's panel while the charts draw (arriveAt), and it lets go on a wheel event.
       const y = history.state?.cpY;
-      if (anchor && byId[anchor] && Number.isFinite(y)) requestAnimationFrame(() => { if (root.isConnected) window.scrollTo({ top: y, behavior: 'instant' }); });
+      if (first && Number.isFinite(y)) {
+        requestAnimationFrame(() => {
+          if (!root.isConnected) return;
+          dispatchEvent(new Event('wheel'));
+          window.scrollTo({ top: y, behavior: 'instant' });
+        });
+      }
     },
   };
 }

@@ -2244,6 +2244,31 @@ body { padding-top: 63px; }
   .dn-card.dn-hit.in::after { animation-duration: 1.4s !important; }
 }
 
+/* ---------------------------------------------------------------- couples: where a pair's link lands
+
+   Every pair has a mark at the head of the panel (fun.js), so a link to any pair is a jump the router makes
+   without drawing the page again. The marks take no room. */
+.cp-tops { position: relative; height: 0; }
+.cp-tops i { position: absolute; top: 0; left: 0; width: 1px; height: 1px; pointer-events: none; }
+/* The jump bar sits right above the chips now; this is the air the page head used to leave. */
+.cp-chips { scroll-margin-top: 0; padding-top: 18px; }
+.cp-panel:focus { outline: none; }
+/* Like the Dundies cards: a section a link can land on fades in where it stands. */
+.cp-panel .card.rv { transform: none; }
+
+/* ---------------------------------------------------------------- couples: links
+
+   The rows of the two rankings were buttons and are links to each pair's panel now. */
+a.cp-row, a.cp-frow { text-decoration: none; min-height: 40px; }
+/* In the table a pair's link takes the height of its row: the cell's own 10px of padding, above and below. */
+#all-pairs td a { display: inline-block; padding: 10px 0; margin: -10px 0; color: inherit; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+#all-pairs td a:hover { text-decoration-color: currentColor; }
+.cp-out { padding: 11px 0; margin: -11px 0; }
+/* The two character links under a pair's name. Each is a row 40px tall with no margin tricks, so when they
+   stack on a phone one link's tap area ends where the next one's begins. */
+.cp-pages { gap: 0 18px; margin-top: 4px; }
+.cp-pages .link-arrow { min-height: 40px; }
+
 /* ================================================================ episode clips */
 
 /* The clips block on an episode page, between the stats row and the charts. Each tile is a thumbnail with a play
