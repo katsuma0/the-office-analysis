@@ -9,15 +9,21 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---------------------------------------------------------------- top nav and phone menu
 
+const lens = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>';
+
 export function drawNav() {
   $('.nav').innerHTML = GROUPS.map((g) => `<span class="nav-g">${g.pages.filter((p) => p.nav)
     .map((p) => `<a href="${p.h}" data-nav="${p.key}"${p.key === 'quiz' ? ' class="nav-play"' : ''}>${esc(p.nav)}</a>`).join('')}</span>`).join('');
+  // The router knows nine seasons (/season/1 to 9). The menu is drawn before the data arrives, so it does too.
+  const seasons = `<div class="sh-seasons" role="group" aria-label="Seasons"><span class="sh-sl" aria-hidden="true">Season</span>${[1, 2, 3, 4, 5, 6, 7, 8, 9]
+    .map((n) => `<a href="#/season/${n}" data-season="${n}" aria-label="Season ${n}">${n}</a>`).join('')}</div>`;
   $('#sheet').innerHTML = `<nav aria-label="Main, mobile">
-      <a class="sh-home" href="#/" data-nav="home">Home</a>
+      <div class="sh-links"><a class="sh-home" href="#/" data-nav="home">Home</a><button type="button" class="sh-search">${lens}Search</button></div>
       ${GROUPS.map((g) => `<div class="sh-g"><p class="sh-h">${esc(g.name)}</p><div class="sh-links">${g.pages
-    .map((p) => `<a href="${p.h}" data-nav="${p.key}">${esc(p.menu || p.name)}</a>`).join('')}</div></div>`).join('')}
+    .map((p) => `<a href="${p.h}" data-nav="${p.key}">${esc(p.menu || p.name)}</a>`).join('')}</div>${g.pages.some((p) => p.key === 'seasons') ? seasons : ''}</div>`).join('')}
     </nav>
-    <a class="sheet-old" href="${OLD.h}">${esc(OLD.name)}</a>`;
+    <a class="sheet-old" href="${OLD.h}">${esc(OLD.name)}</a>
+    <div class="sheet-grip" aria-hidden="true"></div>`;
 }
 
 // key is the router's section for the page showing; route is its path, so "Today's five" can light up in the
@@ -30,6 +36,94 @@ export function markCurrent(key, route) {
   };
   $$('.nav a').forEach((a) => set(a, a.dataset.nav === (key === 'daily' ? 'quiz' : key)));
   $$('#sheet [data-nav]').forEach((a) => set(a, a.dataset.nav === (exact || key)));
+  // On a season's own page its number is marked as well as "Seasons".
+  const season = route.match(/^\/season\/(\d)$/)?.[1];
+  $$('#sheet [data-season]').forEach((a) => set(a, a.dataset.season === season));
+}
+
+// ---------------------------------------------------------------- leaving
+
+// Runs fn when the element's closing transition is over, so `hidden` can go on after the exit and not cut it
+// off. The timer covers a transition that never runs (a tab in the background, nothing to move). The caller
+// checks that the thing is still closed: it may have been opened again on the way out.
+export function afterExit(el, fn, ms = 450) {
+  let done = false;
+  let t = 0;
+  const end = (e) => {
+    if (done || (e && e.target !== el)) return;
+    done = true;
+    clearTimeout(t);
+    el.removeEventListener('transitionend', end);
+    fn();
+  };
+  t = setTimeout(end, ms);
+  el.addEventListener('transitionend', end);
+}
+
+// ---------------------------------------------------------------- phone menu under a thumb
+
+// Two things a finger expects. Rows show they are pressed the moment they are touched. And the menu can be
+// pushed back up: by the handle on its lower edge always, and by a flick up anywhere on it when it has nothing
+// to scroll (when it does scroll, a finger moving up is the scroll, and only the handle drags).
+export function sheetTouch(sheet, close) {
+  let pressed = null;
+  const release = () => { pressed?.classList.remove('press'); pressed = null; };
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
+
+  let drag = null;
+  let dragged = -1e9;
+  sheet.addEventListener('pointerdown', (e) => {
+    release();
+    pressed = e.target.closest('a, button');
+    if (pressed) {
+      pressed.classList.add('press');
+      pressed.addEventListener('pointerleave', release, { once: true });
+    }
+    if (e.pointerType === 'mouse' || !sheet.classList.contains('open')) return;
+    if (!e.target.closest('.sheet-grip') && !sheet.classList.contains('fits')) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, trail: [[e.timeStamp, e.clientY]] };
+  });
+  sheet.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dy = e.clientY - drag.y;
+    if (!drag.on) {
+      // Up, and more up than sideways, before it counts. Anything else is still a tap.
+      if (dy > -8 || Math.abs(e.clientX - drag.x) > -dy) return;
+      drag.on = true;
+      release();
+      sheet.classList.add('dragging');
+      try { sheet.setPointerCapture(drag.id); } catch (err) { /* the pointer is already gone */ }
+    }
+    drag.trail.push([e.timeStamp, e.clientY]);
+    if (drag.trail.length > 6) drag.trail.shift();
+    sheet.style.transform = `translateY(${Math.min(0, dy)}px)`;
+  });
+  const end = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    if (!d.on) return;
+    dragged = e.timeStamp;
+    // Speed over the last few moves, in px per ms. Up is negative.
+    const [t0, y0] = d.trail[0];
+    const v = e.timeStamp > t0 ? (e.clientY - y0) / (e.timeStamp - t0) : 0;
+    const far = d.y - e.clientY > sheet.offsetHeight * 0.3;
+    // Dropping the inline position and the class in one go lets the transition carry on from under the finger,
+    // to closed or back to open.
+    sheet.classList.remove('dragging');
+    sheet.style.transform = '';
+    if (e.type === 'pointerup' && (far || v < -0.35)) close();
+  };
+  sheet.addEventListener('pointerup', end);
+  sheet.addEventListener('pointercancel', end);
+  // While a finger has the menu the gesture is ours. Left alone, the browser counts a quick lift as a fling of
+  // its own and swallows the next tap for up to a second.
+  sheet.addEventListener('touchmove', (e) => { if (drag?.on && e.cancelable) e.preventDefault(); }, { passive: false });
+  // A drag that ends over a link is not a tap on it.
+  sheet.addEventListener('click', (e) => {
+    if (e.timeStamp - dragged < 400) { e.stopPropagation(); e.preventDefault(); }
+  }, true);
 }
 
 // ---------------------------------------------------------------- "on this page"

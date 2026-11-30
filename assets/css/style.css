@@ -142,27 +142,7 @@ button { font: inherit; color: inherit; }
 }
 .menu-btn { display: none; }
 
-/* The menu drops down to three quarters of the way down the screen. A tap anywhere but a link closes it (app.js). */
-.sheet {
-  position: fixed; inset: 63px 0 auto 0; height: calc(75vh - 63px); height: calc(75dvh - 63px); min-height: 320px; z-index: 45; background: var(--bg);
-  padding: 4px var(--pad) 6px; overflow: auto; overscroll-behavior: contain; animation: sheet-in .3s var(--ease);
-  border-bottom: 1px solid var(--line); border-radius: 0 0 22px 22px; box-shadow: 0 24px 48px -24px rgb(0 0 0 / 35%);
-}
-.sheet-back { position: fixed; inset: 0; z-index: 44; background: rgb(10 10 12 / 28%); cursor: pointer; -webkit-tap-highlight-color: transparent; animation: fade .3s; }
-/* Home, then the three groups from sitemap.js, two links to a row. */
-.sheet nav > * { opacity: 0; animation: rise .4s var(--ease) forwards; }
-.sheet nav > :nth-child(2) { animation-delay: .04s } .sheet nav > :nth-child(3) { animation-delay: .08s } .sheet nav > :nth-child(4) { animation-delay: .12s }
-.sheet a { text-decoration: none; }
-.sh-home, .sh-links a {
-  display: flex; align-items: center; min-height: clamp(38px, 6.9dvh, 58px); border-bottom: 1px solid var(--line);
-  font: 500 clamp(17px, 2.6dvh, 22px)/1.15 var(--serif); letter-spacing: -.01em;
-}
-.sh-h { margin: clamp(12px, 2.2dvh, 20px) 0 0; font: 650 11px/1.2 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
-.sh-links { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px; }
-.sheet [aria-current="page"] { color: var(--accent); }
-.sheet [aria-current="page"]::before { content: ""; flex: none; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: currentColor; }
-.sheet a.sheet-old { display: inline-block; font: 500 14px/1.4 var(--sans); color: var(--ink-3); padding: 10px 0 2px; opacity: 0; animation: rise .4s var(--ease) .16s forwards; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
-@keyframes sheet-in { from { opacity: 0; transform: translateY(-8px); } }
+/* The phone menu (#sheet) is in "menus and motion" at the end of this file. */
 
 @media (max-width: 1100px) {
   .nav { display: none; }
@@ -2459,3 +2439,94 @@ a.tk-pair:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px;
 @media (pointer: coarse) { .tk-chips a.chip { min-height: 38px; padding: 7px 13px; } .tk-chips:has(a.chip) { gap: 8px; } }
 /* A one-digit link ("seasons 8 and 9") keeps its size on the page and still takes a thumb. */
 .tk-n { display: inline-block; padding: 10px 8px; margin: -10px -8px; }
+
+/* ================================================================ menus and motion */
+
+/* The shared chrome and how it moves: the phone menu, the laptop nav and its panels, the jump bar, search and a
+   few small things on shared classes. Movement is transform, opacity or clip-path only, so nothing here makes
+   the page lay itself out again. Reduced motion is at the end of the block. */
+
+/* ---------------------------------------------------------------- phone menu (#sheet, assets/js/app.js)
+
+   It comes down from behind the header to three quarters of the way down the screen. .open is what shows it.
+   `hidden` goes on only once it has slid away, so closing moves too, and a tap in that moment turns it round
+   from where it is. A tap anywhere but a link closes it. */
+.sheet {
+  position: fixed; inset: 63px 0 auto 0; height: calc(75vh - 63px); height: calc(75dvh - 63px); min-height: 320px; z-index: 45;
+  display: flex; flex-direction: column; padding: 4px var(--pad) 0; background: var(--bg);
+  border-bottom: 1px solid var(--line); border-radius: 0 0 22px 22px; box-shadow: 0 24px 48px -24px rgb(0 0 0 / 35%);
+  overflow: hidden auto; overscroll-behavior: contain;
+  transform: translateY(-100%); transition: transform .18s cubic-bezier(.4, 0, 1, 1);
+}
+.sheet.open { transform: none; transition: transform .3s var(--ease); }
+/* A finger has it. It follows the finger, not a curve. */
+.sheet.dragging { transition: none; }
+/* Nothing to scroll, so a finger moving up anywhere on it is a drag (wayfinding.js sheetTouch). */
+.sheet.fits { touch-action: none; }
+.sheet-back {
+  position: fixed; inset: 0; z-index: 44; background: rgb(10 10 12 / 28%); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  touch-action: none; opacity: 0; transition: opacity .18s;
+}
+.sheet-back.open { opacity: 1; transition-duration: .3s; }
+
+/* Home and search, then the three groups from sitemap.js, two links to a row. The rows arrive a beat apart and
+   are all in by 300ms; on the way out they only fade, so the menu is gone in 180ms. */
+.sheet nav { flex: none; }
+.sheet nav > *, .sheet .sheet-old { opacity: 0; transform: translateY(10px); transition: opacity .12s, transform 0s .18s; }
+.sheet.open nav > *, .sheet.open .sheet-old { opacity: 1; transform: none; transition: opacity .2s var(--d, 0s), transform .22s var(--ease) var(--d, 0s); }
+.sheet nav > :nth-child(2) { --d: .03s } .sheet nav > :nth-child(3) { --d: .055s } .sheet nav > :nth-child(4), .sheet .sheet-old { --d: .08s }
+.sheet a { text-decoration: none; }
+.sh-home, .sh-search, .sh-links a {
+  display: flex; align-items: center; border-bottom: 1px solid var(--line);
+  min-height: clamp(38px, 8.8vh - 18.5px, 58px); font: 500 clamp(17px, 2.6vh, 22px)/1.15 var(--serif); letter-spacing: -.01em;
+}
+/* Row height follows the screen's height, so everything fits the sheet on a 640px tall phone and has room on a
+   tall one. The vh line above is for browsers without dvh. */
+@supports (height: 1dvh) {
+  .sh-home, .sh-search, .sh-links a { min-height: clamp(38px, 8.8dvh - 18.5px, 58px); font-size: clamp(17px, 2.6dvh, 22px); }
+}
+.sh-search { gap: 9px; padding: 0; border-width: 0 0 1px; border-radius: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.sh-search svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--ink-3); stroke-width: 1.8; stroke-linecap: round; }
+.sh-h { margin: clamp(10px, 1.9dvh, 18px) 0 0; font: 650 11px/1.2 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
+.sh-links { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 18px; }
+.sheet [aria-current="page"] { color: var(--accent); }
+.sheet [aria-current="page"]::before { content: ""; flex: none; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: currentColor; }
+
+/* The nine seasons in one row. Each number is a 44px tall cell with no gap between them, so a thumb that lands
+   between two still lands on one. */
+.sh-seasons { display: grid; grid-template-columns: auto repeat(9, minmax(0, 1fr)); align-items: center; border-bottom: 1px solid var(--line); }
+.sh-sl { padding-right: 6px; font: 650 10.5px/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.sh-seasons a { display: grid; place-items: center; min-height: 44px; font: 500 17px/1 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+.sh-seasons a[aria-current="page"]::before { position: absolute; z-index: -1; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; background: var(--accent-soft); }
+@media (max-width: 350px) { .sh-sl { display: none; } .sh-seasons { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
+
+/* Pressed: a soft block under the thumb. The class goes on at pointerdown (wayfinding.js) because :active
+   waits to see whether the touch is a scroll. */
+.sheet nav a, .sh-search { position: relative; -webkit-tap-highlight-color: transparent; }
+.sheet nav a::after, .sh-search::after { content: ""; position: absolute; inset: 4px -8px; border-radius: 10px; background: var(--ink); opacity: 0; transition: opacity .3s; pointer-events: none; }
+.sh-seasons a::after { inset: 5px 1px; }
+.sheet nav .press::after { opacity: .08; transition-duration: 0s; }
+
+.sheet a.sheet-old { align-self: flex-start; font: 500 14px/1.4 var(--sans); color: var(--ink-3); padding: 9px 0 5px; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+/* The lower edge is a handle: drag it up and the menu goes with it. It stays on the edge when the menu scrolls. */
+.sheet-grip { position: sticky; bottom: 0; flex: none; display: grid; place-items: center; height: 20px; margin-top: auto; background: var(--bg); touch-action: none; }
+.sheet-grip::before { content: ""; width: 36px; height: 4px; border-radius: 4px; background: var(--line-2); }
+
+/* The three lines fold into an X while the menu is open. Each line is its own path (index.html) and turns about
+   the middle of the icon. */
+.icon-btn { -webkit-tap-highlight-color: transparent; }
+.menu-btn path { transform-origin: 12px 12px; transition: transform .26s var(--ease), opacity .16s; }
+.menu-btn[aria-expanded="true"] .mb-1 { transform: rotate(45deg) translateY(5px); }
+.menu-btn[aria-expanded="true"] .mb-2 { opacity: 0; transform: scaleX(.3); }
+.menu-btn[aria-expanded="true"] .mb-3 { transform: rotate(-45deg) translateY(-5px); }
+
+/* ---------------------------------------------------------------- reduced motion
+
+   The rule near the top of this file already cuts every transition to nothing. These put a plain fade back
+   where something would otherwise blink, and take the travel out. */
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .sheet.open { transform: none; opacity: 0; transition: opacity .15s !important; }
+  .sheet.open { opacity: 1; }
+  .sheet-back, .sheet-back.open { transition-duration: .15s !important; }
+  .sheet nav > *, .sheet .sheet-old, .sheet.open nav > *, .sheet.open .sheet-old { transform: none; opacity: 1; transition: none; }
+}

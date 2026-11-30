@@ -7,7 +7,7 @@ import * as Fun from './fun.js';
 import * as Endless from './endless.js';
 import { TYPES as QUIZ_TYPES } from './qgen.js';
 import { PAGES, SPOTS, OLD } from './sitemap.js';
-import { drawNav, markCurrent, sectionBar, tour, toTop, arriveAt, steadyBars } from './wayfinding.js';
+import { drawNav, markCurrent, sectionBar, tour, toTop, arriveAt, steadyBars, afterExit, sheetTouch } from './wayfinding.js';
 
 const app = $('#app');
 let D;
@@ -211,18 +211,50 @@ steadyBars();
 const sheet = $('#sheet');
 const sheetBack = $('#sheet-back');
 const menu = $('#menu');
-function closeSheet() { sheet.hidden = true; sheetBack.hidden = true; menu.setAttribute('aria-expanded', 'false'); unlock(); }
-menu.addEventListener('click', () => {
-  const open = sheet.hidden;
-  sheet.hidden = !open;
-  sheetBack.hidden = !open;
-  menu.setAttribute('aria-expanded', String(open));
-  if (open) lock(); else unlock();
-});
+// Whether the menu is open is this flag, not `hidden`: the menu stays in the page while it slides away, and
+// `hidden` only goes on when that is over. A tap in between has to read it as closed and open it again.
+let sheetOpen = false;
+// With nothing to scroll, a flick up anywhere on the menu closes it (sheetTouch); with something to scroll, the
+// same finger is scrolling. Worked out again on resize: a phone turned sideways changes the answer.
+const fitSheet = () => sheet.classList.toggle('fits', sheet.scrollHeight <= sheet.clientHeight + 1);
+function openSheet() {
+  if (sheetOpen) return;
+  sheetOpen = true;
+  sheet.hidden = false;
+  sheetBack.hidden = false;
+  sheet.inert = false;
+  // After `hidden` comes off: a box that isn't displayed can't be scrolled or measured.
+  sheet.scrollTop = 0;
+  fitSheet();
+  // The closed position has to be drawn once, or there is nothing to move from.
+  void sheet.offsetHeight;
+  sheet.classList.add('open');
+  sheetBack.classList.add('open');
+  menu.setAttribute('aria-expanded', 'true');
+  menu.setAttribute('aria-label', 'Close menu');
+  lock();
+}
+function closeSheet() {
+  if (!sheetOpen) return;
+  sheetOpen = false;
+  sheet.classList.remove('open');
+  sheetBack.classList.remove('open');
+  // Nothing in a closing menu takes focus or a tap.
+  sheet.inert = true;
+  menu.setAttribute('aria-expanded', 'false');
+  menu.setAttribute('aria-label', 'Menu');
+  unlock();
+  afterExit(sheet, () => { if (!sheetOpen) { sheet.hidden = true; sheetBack.hidden = true; } });
+}
+menu.addEventListener('click', () => (sheetOpen ? closeSheet() : openSheet()));
+sheetTouch(sheet, closeSheet);
 // Any tap that isn't on a menu link closes the menu: the dimmed page below it, the blank part of the menu itself,
 // or the empty header. iPhone Safari only reports taps on elements that listen for them, so the backdrop is a
 // real element with its own listener rather than a catch-all on the document.
-sheet.addEventListener('click', closeSheet);
+sheet.addEventListener('click', (e) => {
+  // Search takes over from the menu. Focus goes back to the menu button after it, as the row itself is gone.
+  if (e.target.closest('.sh-search')) openPal(menu); else closeSheet();
+});
 sheetBack.addEventListener('click', closeSheet);
 // A link to the page already showing changes nothing in the address, so nothing would happen. In the nav, the
 // menu and the logo it means "take me back to the top".
@@ -230,9 +262,12 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest('.nav a, #sheet a, .brand');
   if (a && a.getAttribute('href') === (location.hash || '#/')) window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
 });
-$('.top').addEventListener('click', (e) => { if (!sheet.hidden && !e.target.closest('a, button')) closeSheet(); });
+$('.top').addEventListener('click', (e) => { if (sheetOpen && !e.target.closest('a, button')) closeSheet(); });
 // The menu button only shows while the top nav doesn't fit; once it's gone, so is the menu.
-addEventListener('resize', () => { if (!sheet.hidden && getComputedStyle(menu).display === 'none') closeSheet(); });
+addEventListener('resize', () => {
+  if (!sheetOpen) return;
+  if (getComputedStyle(menu).display === 'none') closeSheet(); else fitSheet();
+});
 
 let locks = 0;
 function lock() { locks++; document.body.style.overflow = 'hidden'; }
@@ -313,10 +348,11 @@ function select(k) {
   links[sel].scrollIntoView({ block: 'nearest' });
   q.setAttribute('aria-activedescendant', links[sel].id);
 }
-function openPal() {
+function openPal(from) {
   if (!pal.hidden) return;
-  if (!sheet.hidden) closeSheet();
-  opener = document.activeElement;
+  closeSheet();
+  // from: where focus goes when search closes, when that isn't whatever has it now.
+  opener = from instanceof Element ? from : document.activeElement;
   pal.hidden = false;
   q.value = '';
   // The long hint is cut off mid-word in a phone's narrow box.
@@ -361,7 +397,7 @@ q.addEventListener('keydown', (e) => {
 });
 $('#palette-close').addEventListener('keydown', (e) => { if (e.key === 'Tab') { e.preventDefault(); q.focus(); } });
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (!pal.hidden) closePal(); else if (!sheet.hidden) { closeSheet(); menu.focus(); } }
+  if (e.key === 'Escape') { if (!pal.hidden) closePal(); else if (sheetOpen) { closeSheet(); menu.focus({ preventScroll: true }); } }
   const typing = /input|textarea|select/i.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
   if (!typing && (e.key === '/' || (e.key === 'k' && (e.metaKey || e.ctrlKey)))) { e.preventDefault(); openPal(); }
 });
