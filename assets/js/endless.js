@@ -171,6 +171,8 @@ export function hub(D) {
           L = mem;
           keep();
           draw();
+          // The jump bar was built once, when the page drew; its Ledger pill would now point at an empty ledger.
+          root.querySelector('.secbar .pill[href$="@ledger"]')?.remove();
         });
       };
       draw();
