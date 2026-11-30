@@ -3,7 +3,7 @@
 // in this browser.
 
 import { $, $$, esc, fmt, slug, color, epCode, hbars, arrow } from './ui.js';
-import { round, ICON } from './quiz.js';
+import { round, PAGE, hubLink, crumbs } from './quiz.js';
 import { make, TYPES, TYPE, LEVELS, POINTS, STREAK, award, rankOf, available } from './qgen.js';
 
 const KEY = 'quiz-ledger';
@@ -69,6 +69,9 @@ function rankHtml(L, { compact = false } = {}) {
   </div>`;
 }
 
+// Three dots, as many filled as the level, so a card says what a tap starts once the picker is off screen.
+const levelTag = (level, pop = false) => `<span class="eq-tag${pop ? ' pop' : ''}"><span class="eq-tag-d" aria-hidden="true">${LEVELS.map((l, i) => `<i${i <= LEVELS.indexOf(level) ? ' class="on"' : ''}></i>`).join('')}</span>${LEVEL_NAME[level]}</span>`;
+
 const levelPills = (type, level, here = false) => `<div class="eq-levels" role="group" aria-label="Difficulty">${LEVELS.map((l) => {
   const on = l === level;
   return here
@@ -82,7 +85,14 @@ export function hub(D) {
   // Old shared links went to the daily game's second tab.
   if (/@name-that-episode/.test(location.hash)) {
     location.replace('#/quiz/daily@name-that-episode');
-    return { title: 'Quiz', html: '', after() {} };
+    return { title: PAGE.quiz.name, html: '', after() {} };
+  }
+  let L = ledger();
+  // #/quiz@hard opens on hard and remembers it, the same as picking it.
+  const asked = location.hash.split('@')[1];
+  if (LEVELS.includes(asked) && L.level !== asked) {
+    L.level = asked;
+    keep();
   }
   const html = `
   <section class="wrap page-head qz-top">
@@ -95,45 +105,49 @@ export function hub(D) {
       <div class="card rv eq-rank-card" id="eq-rank"></div>
       <a class="card rv eq-daily" href="#/quiz/daily" style="--d:.06s">
         <p class="qz-kicker">Every day</p>
-        <h3 class="card-title">Today’s five</h3>
+        <h3 class="card-title">${esc(PAGE.daily.name)}</h3>
         <p class="card-sub">Who Said It? with five lines, the same five for everyone, new ones at midnight. Plus Name That Episode, ten rounds a game.</p>
         <span class="link-arrow">Play today’s</span>
       </a>
     </div>
   </section>
   <section class="section wrap" aria-labelledby="eq-pick-h">
-    <div class="eq-pick-head">
+    <div class="eq-pick-head" id="difficulty" data-sec="Difficulty">
       <h2 class="eq-h" id="eq-pick-h">Pick a difficulty, then a game</h2>
       <div id="eq-levels"></div>
     </div>
     <div id="eq-games"></div>
   </section>
-  <section class="section wrap" aria-labelledby="eq-ledger-h">
+  <section class="section wrap" id="ledger" aria-labelledby="eq-ledger-h"${total(L) > 0 ? ' data-sec="Ledger"' : ''}>
     <h2 class="eq-h" id="eq-ledger-h">The ledger</h2>
     <p class="card-sub">Schrute Bucks by game and difficulty. It lives in this browser, so clearing your history clears it too.</p>
     <div id="eq-ledger"></div>
   </section>`;
 
   return {
-    title: 'Quiz',
+    title: PAGE.quiz.name,
     html,
     after(root) {
-      let L = ledger();
       let level = LEVELS.includes(L.level) ? L.level : 'easy';
-      const draw = () => {
+      const draw = (pop = false) => {
         $('#eq-rank', root).innerHTML = rankHtml(L);
         $('#eq-levels', root).innerHTML = levelPills('', level);
         $$('#eq-levels [data-level]', root).forEach((b) => b.addEventListener('click', () => {
+          if (b.dataset.level === level) return;
           level = b.dataset.level;
           L.level = level;
           keep();
-          draw();
+          // The address says the level too, so it can be shared and Back comes back to it. Replaced, not pushed:
+          // three taps on the picker shouldn't cost three presses of Back. Safari rations replaceState.
+          try { history.replaceState(history.state, '', `#/quiz@${level}`); } catch (err) { /* the level is still kept in the ledger */ }
+          draw(true);
           $(`#eq-levels [data-level="${level}"]`, root)?.focus();
         }));
         const card = (t, big = false) => {
           const c = peek(L, t.id, level);
           const all = typeTotal(L, t.id);
           return `<a class="eq-game${big ? ' big' : ''}" href="#/quiz/${t.id}/${level}">
+            ${levelTag(level, pop)}
             <span class="eq-game-t">${esc(t.name)}</span>
             <span class="eq-game-b">${esc(t.blurb)}</span>
             <span class="eq-game-s">${c.played ? `<b>${bucks(c.pts)}</b> on ${LEVEL_NAME[level].toLowerCase()} · ${fmt.int(c.right)} of ${fmt.int(c.played)} right` : all.played ? `${bucks(all.pts)} so far, none on ${LEVEL_NAME[level].toLowerCase()}` : 'Not played yet'}</span>
@@ -141,8 +155,11 @@ export function hub(D) {
           </a>`;
         };
         $('#eq-games', root).innerHTML = `${card(MIXED, true)}
-          ${GROUPS.map((g) => `<h3 class="eq-g">${esc(g.name)}</h3><div class="eq-games">${TYPES.filter((t) => t.group === g.id).map((t) => card(t)).join('')}</div>`).join('')}`;
+          ${GROUPS.map((g) => `<h3 class="eq-g" id="games-${g.id}" data-sec="${esc(g.name)}">${esc(g.name)}</h3><div class="eq-games">${TYPES.filter((t) => t.group === g.id).map((t) => card(t)).join('')}</div>`).join('')}`;
         $('#eq-ledger', root).innerHTML = ledgerHtml(L);
+        // An empty ledger is two lines at the foot of the page, not a section worth a jump.
+        $('#ledger', root).toggleAttribute('data-sec', total(L) > 0);
+        if (total(L) > 0) $('#ledger', root).dataset.sec = 'Ledger';
         $('#eq-reset', root)?.addEventListener('click', (ev) => {
           const b = ev.currentTarget;
           if (b.dataset.armed !== '1') {

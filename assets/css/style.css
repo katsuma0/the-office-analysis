@@ -2371,8 +2371,22 @@ body { padding-top: 63px; }
 /* The kicker's own margin rule wins over the review heading's, which left the hub sitting on the dashed line. */
 .qz-res .qz-kicker.qz-review-h { margin-top: 24px; }
 @media (max-width: 560px) { .qz-res .qz-hub { margin-inline: auto; } }
+/* Hub: the difficulty on every game card, so it still shows once the picker has scrolled away. */
+.eq-tag { display: inline-flex; align-items: center; gap: 7px; align-self: flex-start; font: 650 11px/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+.eq-tag-d { display: inline-flex; gap: 3px; }
+.eq-tag-d i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; opacity: .55; }
+.eq-tag-d i.on { background: var(--accent); border-color: var(--accent); opacity: 1; }
+.eq-game.big .eq-tag { color: inherit; opacity: .9; }
+.eq-game.big .eq-tag-d i, .eq-game.big .eq-tag-d i.on { border-color: currentColor; }
+.eq-game.big .eq-tag-d i.on { background: currentColor; }
+/* A switch of difficulty shows on the cards too, not only on the picker. */
+.eq-tag.pop { animation: eq-pop .26s var(--spring) both; }
+@keyframes eq-pop { from { transform: scale(.8); opacity: .3; } to { transform: none; opacity: 1; } }
+@keyframes eq-fade { from { opacity: .3; } to { opacity: 1; } }
+
 @media (prefers-reduced-motion: reduce) {
   .qz-hub, .qz-hub svg { transition: none; }
+  .eq-tag.pop { animation: eq-fade .2s linear both; }
   .qz-hub:active svg { transform: none; }
 }
 
