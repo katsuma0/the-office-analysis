@@ -7,7 +7,7 @@ import * as Fun from './fun.js';
 import * as Endless from './endless.js';
 import { TYPES as QUIZ_TYPES } from './qgen.js';
 import { PAGES, SPOTS, OLD } from './sitemap.js';
-import { drawNav, markCurrent, sectionBar, tour, toTop, arriveAt, steadyBars, afterExit, sheetTouch } from './wayfinding.js';
+import { drawNav, markCurrent, sectionBar, tour, toTop, arriveAt, steadyBars, afterExit, sheetTouch, navData, closeNavPanel } from './wayfinding.js';
 
 const app = $('#app');
 let D;
@@ -120,6 +120,7 @@ function render(ev) {
   const restore = !fwd && scrollMemo.has(p) ? scrollMemo.get(p) : null;
   closeSheet();
   closePal(false);
+  closeNavPanel();
   // A link to a marked spot on the page already showing (an award from the Dundies index, "Findings" in the menu
   // while halfway down Findings) is a jump, not a page change: move there and leave the page as it is. Only
   // spots a page marked with data-sec or data-jump count; any other @anchor is that page's own business.
@@ -283,6 +284,9 @@ let sel = 0;
 let opener = null;
 let indexCache;
 
+// Every game on the quiz page, Mixed Bag included. Search and the nav's Play panel both list them.
+const GAMES = [...QUIZ_TYPES.map((t) => ({ id: t.id, name: t.name })), { id: 'mixed', name: 'Mixed Bag' }];
+
 function index() {
   if (indexCache) return indexCache;
   // pri breaks ties between kinds: a page beats the episode it's named after ("The Dundies"), which beats a person.
@@ -293,7 +297,7 @@ function index() {
     ...SPOTS.map((x) => ({ ...x, pri: 1 })),
     ...(D.dundies || []).map((d) => ({ t: d.award, s: 'Dundie', h: `#/dundies@${d.id}`, k: `${d.k} dundie award`, pri: 1 })),
     ...(D.couples || []).map((c) => ({ t: `${c.a} & ${c.b}`, s: 'Couples Discount', h: `#/couples@${slug(`${c.a}-${c.b}`)}`, k: `${c.a} and ${c.b}|${c.b} and ${c.a}|${c.b} ${c.a}`, pri: 1 })),
-    ...QUIZ_TYPES.map((q) => ({ t: q.name, s: 'Quiz game', quiz: q.id, k: 'game play', pri: 2 })), { t: 'Mixed Bag', s: 'Quiz game', quiz: 'mixed', k: 'game play', pri: 2 },
+    ...GAMES.map((g) => ({ t: g.name, s: 'Quiz game', quiz: g.id, k: 'game play', pri: 2 })),
     { t: OLD.name, s: 'My first version, from 2023', h: OLD.h, k: 'old original first r report', pri: 2 },
   ];
   D.seasons.forEach((s) => out.push({ t: `Season ${s.n}`, s: s.year === s.endYear ? `${s.year}` : `${s.year} to ${s.endYear}`, h: `#/season/${s.n}`, pri: 2 }));
@@ -351,6 +355,7 @@ function select(k) {
 function openPal(from) {
   if (!pal.hidden) return;
   closeSheet();
+  closeNavPanel();
   // from: where focus goes when search closes, when that isn't whatever has it now.
   opener = from instanceof Element ? from : document.activeElement;
   pal.hidden = false;
@@ -405,6 +410,7 @@ addEventListener('keydown', (e) => {
 // ---------------------------------------------------------------- go
 
 load().then(() => {
+  navData(D, { games: GAMES, level: quizLevel });
   addEventListener('hashchange', (ev) => render(ev));
   render();
 }).catch((err) => {

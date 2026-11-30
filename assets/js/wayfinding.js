@@ -2,8 +2,8 @@
 // "on this page" bar on long pages, the next-page links at the foot of each top-level page, and back to top.
 // All of it is drawn from sitemap.js, and none of it knows what's on any page.
 
-import { $, $$, esc, arrow } from './ui.js';
-import { GROUPS, PAGES, OLD } from './sitemap.js';
+import { $, $$, esc, arrow, slug, color } from './ui.js';
+import { GROUPS, PAGES, SPOTS, OLD } from './sitemap.js';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -24,6 +24,7 @@ export function drawNav() {
     </nav>
     <a class="sheet-old" href="${OLD.h}">${esc(OLD.name)}</a>
     <div class="sheet-grip" aria-hidden="true"></div>`;
+  laptop = laptopNav();
 }
 
 // key is the router's section for the page showing; route is its path, so "Today's five" can light up in the
@@ -39,6 +40,285 @@ export function markCurrent(key, route) {
   // On a season's own page its number is marked as well as "Seasons".
   const season = route.match(/^\/season\/(\d)$/)?.[1];
   $$('#sheet [data-season]').forEach((a) => set(a, a.dataset.season === season));
+  laptop?.light();
+}
+
+// ---------------------------------------------------------------- laptop nav: one highlight, one panel
+
+// Only where there is a mouse and room for the nav. On a touch screen a hover panel is a trap, and under
+// 1101px the nav is the phone menu.
+const fine = matchMedia('(min-width: 1101px) and (hover: hover) and (pointer: fine)');
+let laptop = null;
+
+// What is inside each page, for the panel under its nav link. app.js hands over the data once it has loaded,
+// plus the quiz games and the difficulty last played (things this file has no business importing).
+export function navData(D, quiz) { laptop?.fill(D, quiz); }
+export function closeNavPanel() { laptop?.shut(); }
+
+function panelHTML(D, quiz) {
+  const page = Object.fromEntries(PAGES.map((p) => [p.key, p]));
+  const spots = (kind) => SPOTS.filter((x) => x.s === kind).map((x) => `<a href="${x.h}">${esc(x.t)}</a>`);
+  const n = (v) => `<small>${v}</small>`;
+  const sec = {
+    seasons: ['np-g3', D.seasons.map((x) => `<a href="#/season/${x.n}">Season ${x.n}<span class="rating">${x.avgRating.toFixed(2)}</span></a>`)],
+    // The random one is a plain link like the rest. Its address is drawn again each time the panel opens.
+    episodes: ['', [`<a href="${page.episodes.h}">${esc(page.episodes.name)}</a>`, ...spots('Episodes'), `<a class="np-random" href="${page.episodes.h}">A random episode</a>`]],
+    characters: ['np-g4', D.characters.map((c) => `<a href="#/character/${slug(c.key)}"><i class="dot" style="background:${color(c.key)}"></i>${esc(c.key)}</a>`)],
+    crew: ['', [`<a href="${page.crew.h}@directors">Directors${n(D.directors.length)}</a>`, `<a href="${page.crew.h}@writers">Writers${n(D.writers.length)}</a>`,
+      `<a href="${page.crew.h}@everyone">Everyone${n(Object.keys(D.people).length)}</a>`]],
+    findings: ['', spots('Finding')],
+    dialogue: ['', spots('Dialogue')],
+    couples: ['np-g2', D.couples.map((c) => `<a href="${page.couples.h}@${slug(`${c.a}-${c.b}`)}">${esc(c.a)} &amp; ${esc(c.b)}</a>`)],
+    quiz: ['np-g2', [`<a class="np-lead" href="${page.quiz.h}">${esc(page.quiz.name)}</a>`, `<a class="np-lead" href="${page.daily.h}">${esc(page.daily.name)}</a>`,
+      ...quiz.games.map((g) => `<a data-game="${esc(g.id)}" href="${page.quiz.h}/${esc(g.id)}/easy">${esc(g.name)}</a>`)]],
+  };
+  return `<div class="np-cut">${Object.entries(sec).map(([key, [cls, links]]) => `<div class="np-sec ${cls}" data-for="${key}" role="group" aria-label="${esc(page[key].name)}" inert>${links.join('')}</div>`).join('')}</div>`;
+}
+
+function laptopNav() {
+  const top = $('.top');
+  const nav = $('.nav');
+  const panel = $('#nav-panel');
+  const links = $$('a', nav);
+  nav.insertAdjacentHTML('beforeend', '<span class="nav-hl" aria-hidden="true"><i></i></span>');
+  const hl = $('.nav-hl', nav);
+
+  let hover = null;   // the link under the mouse
+  let focus = null;   // the link the keyboard is on
+  let openFor = null; // the link whose panel is showing
+  let lit = null;     // the link the highlight is on
+  // Closed on purpose (a click, Escape, a new page): the panel stays shut until the pointer has really moved
+  // off the link it was resting on, and for the keyboard until focus has left the link.
+  let parked = null;
+  let quiet = null;
+  let mouse = [-1, -1];
+  let timer = 0;
+  let cut = null;
+  let secs = [];
+  let sized = false;
+  let filled = null;
+  const geo = new Map();
+  const secOf = (a) => (a ? secs.find((x) => x.dataset.for === a.dataset.nav) : null);
+
+  // ---- the highlight: one pill that slides to the link under the pointer or the keyboard and rests on the
+  // current page. It is a layer the size of the nav, cut down to one link, so no link moves to make room.
+  const light = (again) => {
+    const a = fine.matches ? hover || openFor || focus || $('a.on', nav) : null;
+    if (a === lit && !again) return;
+    if (!a) { hl.classList.remove('show'); lit = null; return; }
+    // From nowhere it fades in where it is wanted. It only slides when it has somewhere to slide from.
+    const snap = !lit || again;
+    hl.classList.toggle('snap', snap);
+    hl.firstElementChild.style.clipPath = `inset(${a.offsetTop}px ${nav.offsetWidth - a.offsetLeft - a.offsetWidth}px ${nav.offsetHeight - a.offsetTop - a.offsetHeight}px ${a.offsetLeft}px round 999px)`;
+    if (snap) void hl.offsetWidth;
+    hl.classList.remove('snap');
+    hl.classList.add('show');
+    lit = a;
+  };
+
+  // ---- the panel: one box under the header. Each link's contents sit in it side by side, each under its own
+  // link, and a cut shows one of them. Moving to another link slides and resizes the cut.
+  const size = () => {
+    const box = panel.getBoundingClientRect();
+    let tall = 0;
+    for (const sec of secs) {
+      const r = links.find((l) => l.dataset.nav === sec.dataset.for).getBoundingClientRect();
+      const w = sec.offsetWidth;
+      const h = sec.offsetHeight;
+      // Centred under its link, and never closer than 16px to either edge of the window.
+      const l = Math.round(Math.max(16, Math.min(box.width - 16 - w, r.left - box.left + r.width / 2 - w / 2)));
+      sec.style.left = `${l}px`;
+      geo.set(sec, { l, w, h });
+      tall = Math.max(tall, h);
+    }
+    cut.style.height = `${tall}px`;
+    geo.set(cut, { w: box.width, h: tall });
+    sized = true;
+  };
+  const clip = (sec) => {
+    const g = geo.get(sec);
+    const all = geo.get(cut);
+    cut.style.clipPath = `inset(0px ${all.w - g.l - g.w}px ${all.h - g.h}px ${g.l}px round 14px)`;
+  };
+  const show = (a) => {
+    clearTimeout(timer);
+    const sec = secOf(a);
+    if (!sec || !fine.matches) { shut(); return; }
+    if (a === openFor) return;
+    const fresh = !openFor;
+    if (fresh) { panel.hidden = false; panel.inert = false; }
+    if (!sized) size();
+    if (sec.dataset.for === 'episodes') {
+      const e = filled.D.episodes;
+      $('.np-random', sec).setAttribute('href', `#/episode/${e[Math.floor(Math.random() * e.length)].id}`);
+    }
+    if (sec.dataset.for === 'quiz') {
+      const lv = filled.quiz.level();
+      $$('[data-game]', sec).forEach((g) => g.setAttribute('href', `#/quiz/${g.dataset.game}/${lv}`));
+    }
+    secs.forEach((x) => { x.classList.toggle('on', x === sec); x.inert = x !== sec; });
+    // Opening, the cut starts where it is wanted. Only a move from one link to the next slides.
+    if (fresh) panel.classList.add('snap');
+    clip(sec);
+    if (fresh) { void cut.offsetWidth; panel.classList.remove('snap'); }
+    panel.classList.add('open');
+    links.forEach((l) => { if (l.hasAttribute('aria-expanded')) l.setAttribute('aria-expanded', String(l === a)); });
+    openFor = a;
+    light();
+  };
+  const shut = (focusBack, park) => {
+    clearTimeout(timer);
+    if (park) parked = { at: mouse, link: hover };
+    if (!openFor) return;
+    const a = openFor;
+    openFor = null;
+    const inside = panel.contains(document.activeElement);
+    panel.classList.remove('open');
+    panel.inert = true;
+    a.setAttribute('aria-expanded', 'false');
+    // preventScroll: the header is fixed, and focus on something in it must not drag the page.
+    if (focusBack && inside) a.focus({ preventScroll: true });
+    afterExit(cut, () => { if (!openFor) panel.hidden = true; }, 300);
+    light();
+  };
+  // A pause before anything opens or closes, so a pass across the bar opens nothing and a diagonal move from a
+  // link into its panel doesn't lose it on the way.
+  const soon = (a, ms) => { clearTimeout(timer); timer = setTimeout(() => (a ? show(a) : shut()), ms); };
+  const aim = (a) => {
+    if (secOf(a)) { if (a === openFor) clearTimeout(timer); else soon(a, openFor ? 80 : 150); }
+    else if (openFor) soon(null, 80);
+    else clearTimeout(timer);
+  };
+
+  top.addEventListener('pointerover', (e) => {
+    if (e.pointerType !== 'mouse' || !fine.matches) return;
+    const a = e.target.closest('.nav a');
+    if (a !== hover) { hover = a; light(); }
+    if (a) { if (!parked) aim(a); }
+    else if (panel.contains(e.target)) clearTimeout(timer);
+    // On to the logo or a button: the panel would be in the way. Bare header changes nothing.
+    else if (e.target.closest('a, button')) { if (openFor) soon(null, 80); else clearTimeout(timer); }
+    else if (!openFor) clearTimeout(timer);
+  });
+  // The panel is inside the header in the page, so this fires only when the pointer has left both.
+  top.addEventListener('pointerleave', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    hover = null;
+    light();
+    if (openFor) soon(null, 280); else clearTimeout(timer);
+  });
+  // The browser sends "over" events of its own when the page under a still pointer changes (a new page, the
+  // fade between pages). Only a pointer that has travelled counts as coming back.
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    mouse = [e.clientX, e.clientY];
+    if (!parked || Math.hypot(mouse[0] - parked.at[0], mouse[1] - parked.at[1]) < 4) return;
+    const r = parked.link?.getBoundingClientRect();
+    if (r && mouse[0] >= r.left && mouse[0] <= r.right && mouse[1] >= r.top && mouse[1] <= r.bottom) return;
+    parked = null;
+    if (hover) aim(hover);
+  }, { passive: true });
+
+  nav.addEventListener('focusin', (e) => {
+    const a = e.target.closest('a');
+    if (!a || !fine.matches) return;
+    // A link focused by a click is about to be followed. Only the keyboard resting on one opens its panel.
+    focus = a.matches(':focus-visible') ? a : null;
+    light();
+    if (focus && a !== quiet) aim(a);
+  });
+  top.addEventListener('focusout', (e) => {
+    const to = e.relatedTarget;
+    if (nav.contains(e.target)) { quiet = null; if (focus) { focus = null; light(); } }
+    // Focus has left the nav and the panel for somewhere else. Whatever the keyboard opened, or was about to
+    // open, goes. A panel the mouse is holding open stays.
+    const here = (n) => !!n && (nav.contains(n) || panel.contains(n));
+    if (!hover && here(e.target) && !here(to)) shut();
+  });
+  nav.addEventListener('click', (e) => {
+    const a = e.target.closest('a');
+    if (a) shut(false, true);
+  });
+  nav.addEventListener('keydown', (e) => {
+    const a = e.target.closest('a');
+    if (e.key !== 'ArrowDown' || !secOf(a) || !fine.matches) return;
+    e.preventDefault();
+    quiet = null;
+    show(a);
+    $('a', secOf(a)).focus({ preventScroll: true });
+  });
+
+  panel.addEventListener('click', (e) => { if (e.target.closest('a')) shut(false, true); });
+  panel.addEventListener('keydown', (e) => {
+    const a = e.target.closest('a');
+    const sec = a?.closest('.np-sec');
+    if (!sec || !openFor) return;
+    const items = $$('a', sec);
+    const i = items.indexOf(a);
+    let to = null;
+    if (e.key === 'Tab') {
+      // In the page the panel comes after the header's buttons. Tab leaves it for the place the eye expects:
+      // back to its own link, or on to the next one.
+      if (e.shiftKey && i === 0) to = openFor;
+      else if (!e.shiftKey && i === items.length - 1) to = links[links.indexOf(openFor) + 1] || $('#open-search');
+    } else if (e.key === 'ArrowRight') to = items[i + 1];
+    else if (e.key === 'ArrowLeft') to = items[i - 1];
+    else if (e.key === 'Home') to = items[0];
+    else if (e.key === 'End') to = items[items.length - 1];
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      // The next row in that direction, and in it the item nearest this one's column.
+      const dir = e.key === 'ArrowDown' ? 1 : -1;
+      const at = a.getBoundingClientRect();
+      const rest = items.map((x) => [x, x.getBoundingClientRect()]).filter(([, r]) => dir * (r.top - at.top) > 4);
+      const edge = dir > 0 ? Math.min(...rest.map(([, r]) => r.top)) : Math.max(...rest.map(([, r]) => r.top));
+      const row = rest.filter(([, r]) => Math.abs(r.top - edge) < 4);
+      to = row.sort((x, y) => Math.abs(x[1].left - at.left) - Math.abs(y[1].left - at.left))[0]?.[0] || (dir < 0 ? openFor : null);
+    }
+    // An arrow with nowhere to go still must not scroll the page under the panel.
+    if (to || /^(Arrow|Home|End)/.test(e.key)) e.preventDefault();
+    to?.focus({ preventScroll: true });
+  });
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !openFor) return;
+    const here = document.activeElement;
+    quiet = nav.contains(here) || panel.contains(here) ? openFor : null;
+    shut(true, true);
+  });
+
+  // Links say they have a panel only where there is one to open.
+  const gate = () => {
+    const on = fine.matches && !!filled;
+    if (!fine.matches) shut();
+    nav.classList.toggle('has-hl', fine.matches);
+    links.forEach((l) => {
+      if (on && secOf(l)) { l.setAttribute('aria-expanded', String(l === openFor)); l.setAttribute('aria-controls', 'nav-panel'); }
+      else { l.removeAttribute('aria-expanded'); l.removeAttribute('aria-controls'); }
+    });
+    light(true);
+  };
+  fine.addEventListener('change', gate);
+  // Widths change when the window does and when the web font arrives.
+  const again = () => {
+    sized = false;
+    if (openFor) { size(); panel.classList.add('snap'); clip(secOf(openFor)); void cut.offsetWidth; panel.classList.remove('snap'); }
+    light(true);
+  };
+  addEventListener('resize', again);
+  document.fonts?.ready.then(again);
+  gate();
+
+  return {
+    light,
+    shut: () => shut(false, true),
+    fill(D, quiz) {
+      filled = { D, quiz };
+      panel.innerHTML = panelHTML(D, quiz);
+      cut = panel.firstElementChild;
+      secs = $$('.np-sec', panel);
+      sized = false;
+      gate();
+    },
+  };
 }
 
 // ---------------------------------------------------------------- leaving

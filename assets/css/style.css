@@ -2520,6 +2520,53 @@ a.tk-pair:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px;
 .menu-btn[aria-expanded="true"] .mb-2 { opacity: 0; transform: scaleX(.3); }
 .menu-btn[aria-expanded="true"] .mb-3 { transform: rotate(-45deg) translateY(-5px); }
 
+/* ---------------------------------------------------------------- laptop nav (wayfinding.js laptopNav)
+
+   Where there is a mouse and room for the nav (.has-hl goes on), one highlight slides to the link under the
+   pointer or the keyboard and rests on the current page. It is a layer the size of the whole nav, cut down to
+   one link with clip-path, so nothing in the nav moves to make room for it. The cut is what slides. The pill's
+   shadow is a filter on the wrapper, because a clipped box cannot have a shadow of its own.
+   The plain :hover and .on looks near the top of this file are what shows without it. */
+.nav { position: relative; }
+.nav-hl { display: none; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .2s; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / 16%)); }
+.nav.has-hl .nav-hl { display: block; }
+.nav-hl.show { opacity: 1; }
+.nav-hl i { position: absolute; inset: 0; background: var(--surface); clip-path: inset(0 100% 0 0 round 999px); transition: clip-path .28s var(--ease); }
+.nav-hl.snap i { transition: none; }
+.nav.has-hl a { z-index: 1; }
+.nav.has-hl a:hover, .nav.has-hl a.on { background: none; box-shadow: none; }
+.nav.has-hl a.nav-play, .nav.has-hl a.nav-play:hover, .nav.has-hl a.nav-play.on { background: var(--note); box-shadow: none; }
+.nav.has-hl a[aria-expanded="true"]:not(.nav-play) { color: var(--ink); }
+/* From 1101 to 1130px the nav leaves the search button 44px, and the "/" hint squeezed the magnifier out of it. */
+@media (min-width: 1101px) and (max-width: 1130px) { .icon-btn kbd { display: none; } }
+
+/* The panel: what is inside the page, under its link. One box hangs under the header for all of them. Each
+   link's contents sit in it side by side, each under its own link, and .np-cut is clipped to the one that is
+   open. Moving along the nav slides and resizes the clip, so one panel glides from link to link. */
+.np { position: absolute; inset: 100% 0 auto 0; height: 0; pointer-events: none; filter: drop-shadow(0 0 1px var(--line-2)) drop-shadow(0 16px 22px rgb(0 0 0 / 14%)); }
+.np-cut {
+  position: absolute; inset: 6px 0 auto 0; background: var(--surface); clip-path: inset(0 100% 100% 0 round 14px);
+  opacity: 0; transform: translateY(-6px); transition: opacity .15s, transform .15s, clip-path .26s var(--ease);
+}
+.np.open .np-cut { opacity: 1; transform: none; pointer-events: auto; transition: opacity .18s, transform .22s var(--ease), clip-path .26s var(--ease); }
+.np.snap .np-cut { transition: none; }
+.np-sec { position: absolute; top: 0; left: 0; width: max-content; padding: 8px; display: grid; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .12s, visibility 0s .12s; }
+.np-sec.on { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .2s .06s; }
+.np-g2 { grid-template-columns: repeat(2, 1fr); }
+.np-g3 { grid-template-columns: repeat(3, 1fr); }
+.np-g4 { grid-template-columns: repeat(4, 1fr); }
+.np-sec a {
+  display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 6px 12px; border-radius: 8px;
+  font-size: 14px; line-height: 1.3; color: var(--ink-2); text-decoration: none; white-space: nowrap; transition: background .15s, color .15s;
+}
+.np-sec a:hover, .np-sec a:focus-visible { background: var(--bg-2); color: var(--ink); }
+.np-sec a:focus-visible { outline-offset: -2px; border-radius: 8px; }
+.np-sec a small, .np-sec a .rating { margin-left: auto; padding-left: 14px; font-size: 12.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.np-sec a .rating { font-weight: 500; }
+/* The two pages in Play head its panel; the games follow under a rule. */
+.np-sec a.np-lead { font-weight: 600; color: var(--ink); margin-bottom: 9px; }
+.np-sec[data-for="quiz"] { background: linear-gradient(var(--line), var(--line)) 8px 46px / calc(100% - 16px) 1px no-repeat; }
+
 /* ---------------------------------------------------------------- reduced motion
 
    The rule near the top of this file already cuts every transition to nothing. These put a plain fade back
@@ -2529,4 +2576,7 @@ a.tk-pair:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px;
   .sheet.open { opacity: 1; }
   .sheet-back, .sheet-back.open { transition-duration: .15s !important; }
   .sheet nav > *, .sheet .sheet-old, .sheet.open nav > *, .sheet.open .sheet-old { transform: none; opacity: 1; transition: none; }
+  /* The nav highlight and the panel jump to where they are wanted. Both still fade in and out. */
+  .nav-hl { transition-duration: .15s !important; }
+  .np-cut, .np.open .np-cut { transform: none; transition: opacity .15s !important; }
 }
