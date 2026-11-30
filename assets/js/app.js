@@ -98,6 +98,19 @@ const path = () => pathOf(location.hash);
 
 let current = null;
 let shown = null; // the route of the page on screen, without any @anchor
+
+// While one page fades into the next, the browser sends every tap to the document, so a tap on the menu button
+// just after following a link did nothing. A tap that lands on a header link or button in that half second is
+// passed on to it. Taps on the page itself are still swallowed: what was under the finger is on its way out.
+let fading = null;
+document.addEventListener('click', (e) => {
+  if (!fading || e.target !== document.documentElement) return;
+  const hit = $$('.top a, .top button').find((el) => {
+    const r = el.getBoundingClientRect();
+    return r.width && el.checkVisibility() && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  });
+  hit?.click();
+});
 function render(ev) {
   const p = path();
   // "#app" from the skip link, or anything else that isn't a route, isn't a page change.
@@ -167,8 +180,10 @@ function render(ev) {
   };
   if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches && app.dataset.ready) {
     const vt = document.startViewTransition(go);
+    fading = vt;
     vt.ready.catch(() => {});
-    vt.finished.catch(() => {});
+    // A newer page change skips this one; only the last to start says when fading is over.
+    vt.finished.catch(() => {}).finally(() => { if (fading === vt) fading = null; });
   } else go();
   app.dataset.ready = '1';
 }
