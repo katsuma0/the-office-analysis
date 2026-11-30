@@ -1970,7 +1970,7 @@ details.tv .table-wrap { overflow-y: auto; }
   position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 40;
   width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; cursor: pointer;
   border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-lg);
-  animation: fade .25s; transition: transform .2s var(--ease), border-color .2s;
+  transition: transform .2s var(--ease), border-color .2s;
 }
 .to-top svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transform: rotate(-90deg); }
 .to-top:hover { transform: translateY(-2px); border-color: var(--ink-3); }
@@ -2595,6 +2595,27 @@ a.tk-pair:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px;
 .pal-hl.show { opacity: 1; }
 .pal-hl.snap { transition: none; }
 
+/* ---------------------------------------------------------------- small things
+
+   Pressed states and arrows that lean the way they go. Each moves once and settles; nothing springs back past
+   where it started. */
+.pill:active { transform: scale(.96); transition-duration: .08s; }
+/* The jump bar's lit copy can't press with its pill, so there the slide is the answer to a tap. */
+.secbar .pill:active { transform: none; }
+a.chip, button.chip { transition: transform .2s var(--ease), background .2s; }
+a.chip:active, button.chip:active { transform: scale(.96); transition-duration: .08s; }
+.link-arrow:active::after, .link-arrow:focus-visible::after { transform: translateX(4px); }
+.pager a > small::before, .pager a.next > small::after { display: inline-block; transition: transform .25s var(--ease); }
+.pager a:not(.next) > small::before { content: "\2190"; margin-right: 6px; }
+.pager a.next > small::after { content: "\2192"; margin-left: 6px; }
+.pager a:not(.next):is(:hover, :active, :focus-visible) > small::before { transform: translateX(-4px); }
+.pager a.next:is(:hover, :active, :focus-visible) > small::after { transform: translateX(4px); }
+/* Back to top fades and rises in, and sinks out the same way. While it is away it can't be tabbed to or tapped. */
+.to-top { opacity: 0; translate: 0 10px; visibility: hidden; transition: opacity .2s var(--ease), translate .2s var(--ease), transform .2s var(--ease), border-color .2s, visibility 0s .2s; }
+.to-top.show { opacity: 1; translate: 0 0; visibility: visible; transition: opacity .25s var(--ease), translate .25s var(--ease), transform .2s var(--ease), border-color .2s, visibility 0s; }
+/* Zero specificity, so a block inside that brings its own entrance keeps it. */
+:where(details[open]) > :where(:not(summary)) { animation: fade .22s var(--ease); }
+
 /* ---------------------------------------------------------------- reduced motion
 
    The rule near the top of this file already cuts every transition to nothing. These put a plain fade back
@@ -2611,4 +2632,7 @@ a.tk-pair:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px;
   .palette, .palette.open { transition: opacity .15s !important; }
   .palette-box, .palette.open .palette-box { transform: none; }
   .pal-hl { transition: none !important; }
+  .to-top, .to-top.show { translate: none; transition: opacity .15s, visibility 0s .15s !important; }
+  .to-top.show { transition: opacity .15s, visibility 0s !important; }
+  .pill:active, a.chip:active, button.chip:active { transform: none; }
 }

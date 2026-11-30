@@ -563,7 +563,8 @@ export function toTop(app) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'to-top';
-  b.hidden = true;
+  // Not `hidden`: that would cut it off instead of letting it fade. .show and visibility (in the CSS) keep it
+  // out of reach while it is away.
   b.setAttribute('aria-label', 'Back to top');
   b.innerHTML = arrow;
   document.body.append(b);
@@ -571,7 +572,7 @@ export function toTop(app) {
   const foot = $('.foot');
   const show = () => {
     tick = 0;
-    b.hidden = scrollY < innerHeight * 1.5;
+    b.classList.toggle('show', scrollY >= innerHeight * 1.5);
     // At the end of the page the button rides up with the footer instead of sitting on its links.
     const over = foot ? innerHeight - foot.getBoundingClientRect().top : 0;
     b.style.bottom = over > 0 ? `${Math.round(over + 12)}px` : '';
