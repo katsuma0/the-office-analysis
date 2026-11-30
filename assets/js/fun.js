@@ -2,6 +2,7 @@
 
 import { esc, fmt, slug, color, initials, epCode, hover, tip, observe, tableView } from './ui.js';
 import { mount, epTip } from './charts.js';
+import { PAGES, SPOTS } from './sitemap.js';
 
 // ---------------------------------------------------------------- small helpers
 
@@ -16,6 +17,24 @@ function hashAnchor() {
   let h = location.hash;
   try { h = decodeURIComponent(h); } catch (e) { /* malformed escape */ }
   return h.split('@')[1];
+}
+
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// A click on a link to a marked spot of the page already showing (route is "/dundies" or "/couples"). The router
+// scrolls to it when the address changes. When the link is to the spot already in the address nothing changes, no
+// hashchange fires and the router never hears of it, so `same` tells the page to make the trip by hand.
+function spotLink(ev, root, route) {
+  if (ev.defaultPrevented || ev.button || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return null;
+  const a = ev.target.closest?.(`a[href^="#${route}@"]`);
+  if (!a) return null;
+  const href = a.getAttribute('href');
+  const el = document.getElementById(href.split('@')[1]);
+  return el && root.contains(el) ? { el, href, same: href === location.hash } : null;
+}
+// Focus follows a jump, so the next Tab starts from where the reader landed and not from the link far above it.
+function focusOn(el) {
+  if (!el.hasAttribute('tabindex')) el.tabIndex = -1;
+  el.focus({ preventScroll: true });
 }
 
 // Titles in running text get quotes, like everywhere else on the site.
@@ -166,7 +185,7 @@ const STAT = {
     const gb = D.findings?.goodbye;
     const mc = D.char.Michael?.code;
     if (gb != null && mc && D.episodes.slice(0, gb + 1).every((e) => e.c[mc] > 0)) {
-      s += ` Honourable mention: Michael, in all ${gb + 1} episodes from ${epA(D, 0)} to ${epA(D, gb)}.`;
+      s += ` Honourable mention: ${charA(D, 'Michael')}, in all ${gb + 1} episodes from ${epA(D, 0)} to ${epA(D, gb)}.`;
     }
     return { big: f(w.v), unit: 'episodes', words: s };
   },
@@ -261,7 +280,7 @@ function dundieCard(D, a, i) {
   const lineE = line ? D.episodes[line.ep] : null;
   const long = line && tidy(line.t).length > 240;
   const winTie = rows.filter((r) => r.rank === 1).length > 1;
-  return `<article class="dn-card rv" id="${esc(a.id)}" style="--d:${((i % 3) * 0.07).toFixed(2)}s;--cc:${color(k)}">
+  return `<article class="dn-card rv" id="${esc(a.id)}" data-jump style="--d:${((i % 3) * 0.07).toFixed(2)}s;--cc:${color(k)}">
     <div class="dn-top">
       ${trophy()}
       <div class="dn-head">
@@ -301,7 +320,7 @@ const REAL = [
   {
     title: /^the dundies$/i,
     // Jan: "we're not paying for this." Michael, later: "There's no open bar because of Jan."
-    note: 'Michael’s first ceremony on camera, at Chili’s. Jan won’t pay for any of it, so there’s no open bar.',
+    note: (D) => `${charA(D, 'Michael')}’s first ceremony on camera, at Chili’s. ${charA(D, 'Jan')} won’t pay for any of it, so there’s no open bar.`,
     awards: [
       { award: 'Busiest Beaver', k: 'Phyllis', say: [{ find: 'quietly goes about their job', before: 1, after: 1 }, { find: '"Busiest Beaver" award goes' }, { find: 'This says "Bushiest Beaver"' }] },
       { award: 'Hottest in the Office', k: 'Ryan', who: 'Ryan, the temp', say: [{ find: '"Hottest in the Office" award goes', before: 1, after: 1 }] },
@@ -319,7 +338,7 @@ const REAL = [
   },
   {
     title: /last dundies/i,
-    note: 'Deangelo co-hosts, the restaurant cuts the microphone, and everyone goes back to the office to finish.',
+    note: () => 'Deangelo co-hosts, the restaurant cuts the microphone, and everyone goes back to the office to finish.',
     awards: [
       { award: 'Extreme Repulsiveness', k: 'Toby', by: 'Deangelo', say: [{ find: 'accept the Extreme Repulsiveness Award', before: 2, after: 1 }, { find: 'I really disagree with this', after: 1 }] },
       { award: 'Best Dad', k: 'Jim', say: [{ find: 'Best Dad Dundie', before: 2 }, { find: 'think to mention me' }] },
@@ -360,16 +379,21 @@ function excerpt(text, find, before = 0, after = 0) {
   return `${lo ? '…' : ''}${body}${hi < ss.length ? ' …' : ''}`;
 }
 
+// A ceremony is a section of the page, named in the jump bar by its year. On a wide screen the two shelves sit side
+// by side and start at the same height, and the bar lights the later of two sections that have both passed its
+// line. So the second shelf is marked on its title, a card's padding lower, and each pill lights for its own shelf.
+const cerId = (e) => `dundies-${e.date.slice(0, 4)}`;
 function realShelf(D, cer, ci) {
   const e = D.episodes.find((x) => cer.title.test(x.t));
   if (!e) return '';
   cer.ep = e;
-  return `<div class="card dr-shelf rv" style="--d:${ci * 0.08}s">
+  const mark = `id="${cerId(e)}" data-sec="${e.date.slice(0, 4)} ceremony"`;
+  return `<div class="card dr-shelf rv" ${ci % 2 ? '' : mark} style="--d:${ci * 0.08}s">
     <div class="dr-head">
-      <h3 class="dr-title"><a href="#/episode/${e.id}">${esc(e.t)}</a></h3>
+      <h3 class="dr-title" ${ci % 2 ? mark : ''}><a href="#/episode/${e.id}">${esc(e.t)}</a></h3>
       <p class="dr-meta">${epCode(e)} · ${fmt.date(e.date)} · <span class="rating">${e.r.toFixed(1)}</span></p>
     </div>
-    <p class="card-sub">${esc(cer.note)}</p>
+    <p class="card-sub">${cer.note(D)}</p>
     <p class="dr-status small muted" data-c="${ci}">Rewinding Michael’s tapes…</p>
     <ol class="dr-list">${cer.awards.map((x, i) => `<li class="dr-item" style="--d:${(i * 0.05).toFixed(2)}s">
       ${trophy(x.pose, 'dr-trophy')}
@@ -484,22 +508,27 @@ export function dundies(D, lines) {
         <p class="eyebrow">The Dundies</p>
         <h1>The Dundies, <em>by transcript.</em></h1>
         <p class="lede">Michael hands out Dundies every year, whether anyone wants one or not. I went through all ${fmt.int(D.totals.lines)} lines of the fan transcript and gave out ${nw(list.length)} more.</p>
-        <div class="pills dn-jump"><button type="button" class="pill" data-jump="data-dundies">The Data Dundies</button><button type="button" class="pill" data-jump="the-real-ones">The real ones</button></div>
       </div>
       <div class="dn-hero-art" aria-hidden="true">${trophy('suit', 'dn-trophy dn-trophy-xl')}</div>
+      <nav class="dn-index" aria-label="The Data Dundies, by number">
+        <ol style="--half:${Math.ceil(list.length / 2)};--third:${Math.ceil(list.length / 3)}">${list.map((a, i) => {
+    const k = a.k || a.board[0].k;
+    return `<li><a class="dn-ix" href="#/dundies@${esc(a.id)}"><span class="dn-ix-n">${i + 1}</span><span class="dn-ix-a">${esc(a.award)}</span><span class="dn-ix-w"><i class="dot" style="background:${color(k)}"></i>${esc(k)}</span></a></li>`;
+  }).join('')}</ol>
+      </nav>
     </section>
 
-    <section class="section wrap" id="data-dundies">
+    <section class="section wrap" id="data-dundies" data-sec="Data Dundies">
       <div class="section-head"><div>
         <p class="eyebrow">Part one</p>
         <h2>The Data Dundies</h2>
-        <p class="lede">Counted, not voted, among everyone with a page on this site.${small ? ` Some awards are rates, which is how ${esc(small)}, with ${fmt.int(D.char[small].lines)} lines, takes one home.` : ''}</p>
+        <p class="lede">Counted, not voted, among everyone with a page on this site.${small ? ` Some awards are rates, which is how ${charA(D, small)}, with ${fmt.int(D.char[small].lines)} lines, takes one home.` : ''}</p>
       </div></div>
       <div class="dn-wall">${list.map((a, i) => dundieCard(D, a, i)).join('')}</div>
       ${hasStage ? '<p class="dn-note">* Counted from bracketed notes like [sighs] in the fan transcript. Fans didn’t mark every sigh, so read each number as “at least”.</p>' : ''}
     </section>
 
-    <section class="section wrap" id="the-real-ones">
+    <section class="section wrap" id="the-real-ones" data-jump>
       <div class="section-head"><div>
         <p class="eyebrow">Part two</p>
         <h2>The real ones</h2>
@@ -510,14 +539,27 @@ export function dundies(D, lines) {
     after(app) {
       const root = app.firstElementChild || app;
       wallLayout(root.querySelector('.dn-wall'));
+      // The card a link lands on glows once. From a shared link that's on arrival; from the index, where the router
+      // only scrolls and this page is never drawn again, it's each time the address changes.
+      const light = (el) => {
+        root.querySelectorAll('.dn-target').forEach((x) => x.classList.remove('dn-target', 'dn-hit'));
+        if (!el?.matches('.dn-card')) return;
+        void el.offsetWidth; // so the same card can glow twice in a row
+        el.classList.add('dn-target', 'dn-hit');
+      };
+      let followed = '';
       root.addEventListener('click', (ev) => {
         const b = ev.target.closest('.dn-share');
         if (b) { share(b); return; }
-        const j = ev.target.closest('[data-jump]');
-        if (j) {
-          root.querySelector(`#${CSS.escape(j.dataset.jump)}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+        const to = spotLink(ev, root, '/dundies');
+        if (to?.same) {
+          ev.preventDefault();
+          to.el.scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
+          light(to.el);
+          focusOn(to.el);
           return;
         }
+        if (to) { followed = to.href; return; }
         const m = ev.target.closest('.dn-more');
         if (m) {
           const q = m.previousElementSibling;
@@ -532,10 +574,21 @@ export function dundies(D, lines) {
           }
         }
       });
-      // Arriving from a shared link: make that card glow once it's on screen.
-      const anchor = hashAnchor();
-      const target = anchor && root.querySelector(`.dn-card[id="${CSS.escape(anchor)}"]`);
-      if (target) target.classList.add('dn-target');
+      const spot = () => {
+        const el = document.getElementById(hashAnchor() || '');
+        return el && root.contains(el) ? el : null;
+      };
+      const onHash = () => {
+        if (!root.isConnected) { removeEventListener('hashchange', onHash); return; }
+        if (!location.hash.startsWith('#/dundies')) return;
+        const el = spot();
+        light(el);
+        // Back and Forward leave focus where it was; only a link the reader just followed moves it.
+        if (el && location.hash === followed) focusOn(el);
+        followed = '';
+      };
+      addEventListener('hashchange', onHash);
+      light(spot());
 
       REAL.forEach((cer, ci) => {
         if (!cer.ep) return;

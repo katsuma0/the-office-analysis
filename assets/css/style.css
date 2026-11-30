@@ -2188,6 +2188,62 @@ body { padding-top: 63px; }
 .ep-cast a.chip:hover { background: var(--line); color: var(--ink); }
 @media (max-width: 620px) { .ep-cast { gap: 8px; } .ep-cast a.chip { min-height: 38px; padding: 6px 13px; } }
 
+/* ================================================================ dundies and couples: ways around */
+
+/* fun.js. The index of awards in the Dundies page head, where a jump lands on either page, the mark it leaves,
+   and the links that replaced the buttons on Couples Discount. */
+
+/* ---------------------------------------------------------------- dundies: the index
+
+   Every award and who took it, numbered like the cards. One column on a phone, then two, then three, read
+   downwards; fun.js passes the row counts so the columns come out even whatever the number of awards. */
+.dn-index { grid-column: 1 / -1; margin-top: 12px; border-top: 1px solid var(--line); }
+.dn-index ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); column-gap: 32px; }
+.dn-index li { border-bottom: 1px solid var(--line); min-width: 0; }
+.dn-ix {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  min-height: 44px; padding: 7px 8px; margin: 0 -8px; border-radius: 8px;
+  color: var(--ink); text-decoration: none; font-size: 14.5px; line-height: 1.25; transition: background .2s;
+}
+.dn-ix:hover { background: var(--bg-2); }
+.dn-ix:active { background: var(--line); }
+.dn-ix-n { color: var(--ink-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+.dn-ix-a { font-weight: 550; letter-spacing: -.005em; text-wrap: balance; }
+.dn-ix-w { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 13px; white-space: nowrap; }
+@media (min-width: 700px) {
+  .dn-index { margin-top: 26px; }
+  .dn-index ol { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); grid-template-columns: none; grid-template-rows: repeat(var(--half), auto); }
+}
+@media (min-width: 1040px) { .dn-index ol { grid-template-rows: repeat(var(--third), auto); } }
+
+/* ---------------------------------------------------------------- dundies: landing on a card
+
+   The page's scroll-padding already clears the header and the jump bar; the old margin on top of it left a
+   card a quarter of a screen down. */
+.dn-card { scroll-margin-top: 0; }
+.dn-card:focus, .dr-shelf:focus, .dr-title:focus { outline: none; }
+/* A card that hasn't been revealed yet waits 18px low (.rv), and a jump measured to it there ends 18px past it,
+   under the bar, once it has risen. Anything a link can land on fades in where it stands instead. */
+.dn-card.rv, .dr-shelf.rv { transform: none; }
+/* The card a link landed on: a gold ring that fades in and out once (opacity only), in place of the old pulsing
+   shadow. The gold border stays, so the card is still marked with motion turned off. */
+.dn-card.dn-target.in { animation: none; }
+.dn-card::after {
+  content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none; opacity: 0;
+  box-shadow: inset 0 0 0 3px var(--dn-gold-ink), inset 0 0 26px var(--dn-gold-soft);
+}
+.dn-card.dn-hit.in::after { animation: dn-ring 2s var(--ease); }
+@keyframes dn-ring { 12%, 62% { opacity: 1; } }
+
+/* The masonry class changes the wall's row-gap. With motion reduced every element carries a .001s transition on
+   every property, so the old gap lasted one more frame, the wall was five times too tall in it, and that was the
+   frame the router put the reader back in. The wall never animates anything, so it never transitions. */
+.dn-wall { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dn-wall > .dn-card { transition: none; }
+  .dn-card.dn-hit.in::after { animation-duration: 1.4s !important; }
+}
+
 /* ================================================================ episode clips */
 
 /* The clips block on an episode page, between the stats row and the charts. Each tile is a thumbnail with a play
