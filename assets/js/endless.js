@@ -203,7 +203,7 @@ export function play(D, type, level) {
   const others = [...TYPES, MIXED].filter((x) => x.id !== type);
   const html = `
   <section class="wrap page-head qz-top eq-top">
-    <div class="crumbs"><a href="#/quiz">Quiz</a><span>/</span><span>${esc(t.name)}</span></div>
+    ${crumbs(t.name)}
     <h1>${esc(t.name)}</h1>
     <p class="lede">${esc(t.blurb)}</p>
     ${levelPills(type, level, true)}
@@ -217,7 +217,7 @@ export function play(D, type, level) {
   </section>
   <section class="section wrap">
     <h2 class="eq-h">Something else</h2>
-    <div class="eq-chips">${others.map((x) => `<a class="chip" href="#/quiz/${x.id}/${level}">${esc(x.name)}</a>`).join('')}</div>
+    <div class="eq-chips"><a class="chip" href="${PAGE.daily.h}">${esc(PAGE.daily.name)}</a>${others.map((x) => `<a class="chip" href="#/quiz/${x.id}/${level}">${esc(x.name)}</a>`).join('')}</div>
   </section>`;
   return { title: `${t.name} · ${LEVEL_NAME[level]}`, html, after: (root) => start(D, type, level, root) };
 }
@@ -284,7 +284,7 @@ async function start(D, type, level, root) {
       <p class="qz-kicker mt">${esc(name(type))} · ${LEVEL_NAME[level]}</p>
       <div class="qz-nums"><div><b>${fmt.int(c.pts)}</b><span>Bucks</span></div><div><b>${fmt.int(c.right)}<small>/${fmt.int(c.played)}</small></b><span>Right</span></div><div><b>${c.best}</b><span>Best run</span></div></div>
       <p class="qz-board-note">${run.streak >= STREAK ? `<b>Double pay is on.</b> Every right answer is worth ${POINTS[level] * 2} until you miss.` : `${STREAK} right in a row and every answer pays double until you miss.`}</p>
-      <p class="qz-board-note"><a href="#/quiz">All games and the ledger</a></p>
+      ${hubLink()}
     </div>`;
   }
 

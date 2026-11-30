@@ -510,7 +510,7 @@ function play(D, quizPool, root) {
           ${hubLink()}
         </div>
       </div>
-      <p class="qz-kicker qz-review-h">Today’s five</p>
+      <p class="qz-kicker qz-review-h">${esc(PAGE.daily.name)}</p>
       <ol class="qz-review">${set.map((q, i) => {
         const ok = !!right[i];
         const k = q.r.k;
