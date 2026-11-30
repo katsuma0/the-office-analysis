@@ -2,6 +2,7 @@
 // The daily set comes from seeded shuffles, so everyone gets the same five lines with no server involved.
 
 import { $, $$, esc, fmt, slug, color, epCode, hbars, arrow } from './ui.js';
+import { PAGES } from './sitemap.js';
 
 const SITE = 'https://katsuma.ca/the-office-analysis/';
 // Launch day, 2026-11-01. Issue numbers count local days from here, so launch day is #0.
@@ -45,6 +46,14 @@ export const ICON = {
   no: '<svg class="qz-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.4 4.4l7.2 7.2M11.6 4.4l-7.2 7.2"/></svg>',
   share: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 10V2M5 5l3-3 3 3M3 8.5V14h10V8.5"/></svg>',
 };
+
+// Page names and addresses come from sitemap.js, so the hub is called the same thing here as in the menu.
+export const PAGE = Object.fromEntries(PAGES.map((p) => [p.key, p]));
+
+// The way to the other games from any game page: the scoreboards and the result cards all end with it.
+export const hubLink = () => `<a class="qz-hub" href="${PAGE.quiz.h}"><span class="qz-hub-t"><b>${esc(PAGE.quiz.name)}</b><small>${esc(PAGE.quiz.sub)}</small></span>${arrow}</a>`;
+
+export const crumbs = (here) => `<div class="crumbs"><a href="${PAGE.quiz.h}">${esc(PAGE.quiz.name)}</a><span>/</span><span>${esc(here)}</span></div>`;
 
 // Survives page changes, so Back from an episode link lands where you were.
 const state = { prep: null, practice: null, nte: null };
@@ -342,7 +351,6 @@ export function round(host, cfg, live) {
 
 // ---------------------------------------------------------------- the page
 
-const TITLE = { who: 'Who Said It?', nte: 'Name That Episode' };
 const nteHash = () => /@name-that-episode/.test(location.hash);
 
 export function quiz(D, quizPool) {
@@ -351,7 +359,7 @@ export function quiz(D, quizPool) {
   const head = (tab, h) => `<span data-head="${tab}"${tab === first ? '' : ' class="off"'}>${h}</span>`;
   const html = `
   <section class="wrap page-head qz-top">
-    <p class="eyebrow">Quiz night</p>
+    ${crumbs(PAGE.daily.name)}
     <h1 class="qz-swap">${head('who', 'Who said <em>it?</em>')}${head('nte', 'Name that <em>episode.</em>')}</h1>
     <p class="lede qz-swap">${head('who', 'The same five lines for everyone, new ones at midnight your time.')}${head('nte', 'Five words one episode says far more often than the rest of the show, minus the words in its title.')}</p>
   </section>
@@ -370,7 +378,7 @@ export function quiz(D, quizPool) {
   </section>
   <section class="section wrap qz-notes" id="qz-notes"></section>`;
 
-  return { title: TITLE[first], html, after: (root) => play(D, quizPool, root) };
+  return { title: PAGE.daily.name, html, after: (root) => play(D, quizPool, root) };
 }
 
 function play(D, quizPool, root) {
@@ -423,6 +431,7 @@ function play(D, quizPool, root) {
       ${s.played ? `<p class="qz-kicker mt">Your scores</p>${hbars(rows, { max: Math.max(1, ...s.dist) })}` : '<p class="qz-board-note">Nothing yet. Your record stays in this browser.</p>'}
       <p class="qz-board-note qz-cd">New lines in <b data-cd>${untilMidnight()}</b>.</p>
       ${issueNo(day) < 0 ? `<p class="qz-board-note">Issue #0 goes out ${esc(new Date(LAUNCH).toLocaleDateString('en-CA', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }))}. Previews still count toward your streak.</p>` : ''}
+      ${hubLink()}
     </div>`;
     goes(whoBoard);
   }
@@ -498,6 +507,7 @@ function play(D, quizPool, root) {
             <button type="button" class="btn ghost qz-practice">${pr?.total ? `Keep practising (${pr.right} of ${pr.total})` : 'Practice mode'}</button>
           </div>
           <p class="qz-status" role="status"></p>
+          ${hubLink()}
         </div>
       </div>
       <p class="qz-kicker qz-review-h">Today’s five</p>
@@ -508,7 +518,7 @@ function play(D, quizPool, root) {
         return `<li class="${ok ? 'yes' : 'no'}">
           <span class="qz-ri">${ok ? ICON.yes : ICON.no}<span class="qz-sr">${ok ? 'Right' : 'Wrong'}</span></span>
           <div><p class="qz-rq">${markTell(q.r.t, q.r.tell?.w)}</p>
-          <p class="qz-rm"><a href="#/character/${slug(k)}"><i class="dot" style="background:${color(k)}"></i>${esc(k)}</a> · <a href="#/episode/${q.e.id}">${esc(q.e.t)}</a> <span class="qz-code">${epCode(q.e)}</span>${ok || !said ? '' : ` · you said ${esc(said)}`}</p></div>
+          <p class="qz-rm"><a href="#/character/${slug(k)}"><i class="dot" style="background:${color(k)}"></i>${esc(k)}</a> · <a href="#/episode/${q.e.id}">${esc(q.e.t)}</a> <span class="qz-code">${epCode(q.e)}</span>${ok || !said ? '' : ` · you said ${D.char[said] ? `<a href="#/character/${slug(said)}">${esc(said)}</a>` : esc(said)}`}</p></div>
         </li>`;
       }).join('')}</ol>
     </div>`;
@@ -616,6 +626,7 @@ function play(D, quizPool, root) {
     nteBoard.innerHTML = `<div class="card qz-board-card">
       <p class="qz-kicker">Name That Episode</p>
       ${r.played ? `<div class="qz-nums"><div><b>${r.best}<small>/${ROUNDS}</small></b><span>Best</span></div><div><b>${fmt.dec(r.total / r.played, 1)}</b><span>Average</span></div><div><b>${r.played}</b><span>Played</span></div></div>` : '<p class="qz-board-note">No games yet.</p>'}
+      ${hubLink()}
     </div>`;
   }
 
@@ -703,6 +714,7 @@ function play(D, quizPool, root) {
             <button type="button" class="btn ghost qz-again">Play again</button>
           </div>
           <p class="qz-status" role="status"></p>
+          ${hubLink()}
         </div>
       </div>
       <p class="qz-kicker qz-review-h">The ten episodes</p>
@@ -713,7 +725,7 @@ function play(D, quizPool, root) {
         return `<li class="${ok ? 'yes' : 'no'}">
           <span class="qz-ri">${ok ? ICON.yes : ICON.no}<span class="qz-sr">${ok ? 'Right' : 'Wrong'}</span></span>
           <div><p class="qz-rt"><a href="#/episode/${e.id}">${esc(e.t)}</a> <span class="qz-code">${epCode(e)}</span></p>
-          <p class="qz-rm">${e.kw.slice(0, 5).map((w) => esc(w.w)).join(' · ')}${ok || !said ? '' : ` · you said ${esc(said.t)}`}</p></div>
+          <p class="qz-rm">${e.kw.slice(0, 5).map((w) => esc(w.w)).join(' · ')}${ok || !said ? '' : ` · you said <a href="#/episode/${said.id}">${esc(said.t)}</a>`}</p></div>
         </li>`;
       }).join('')}</ol>
     </div>`;
@@ -774,8 +786,6 @@ function play(D, quizPool, root) {
     $('#qz-who', root).hidden = name !== 'who';
     $('#qz-nte', root).hidden = name !== 'nte';
     $$('[data-head]', root).forEach((n) => n.classList.toggle('off', n.dataset.head !== name));
-    // The router named the tab after the game in the URL it was given; keep it in step.
-    document.title = document.title.replace(/^(Who Said It\?|Name That Episode)(?= · )/, TITLE[name]);
     if (name === 'nte' && !nteStarted) { nteStarted = true; showNte(); }
     if (url) {
       const want = name === 'nte' ? '#/quiz/daily@name-that-episode' : '#/quiz/daily';

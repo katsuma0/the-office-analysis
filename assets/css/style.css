@@ -2356,6 +2356,26 @@ body { padding-top: 63px; }
   .pp-ev span { font-size: 13.5px; }
 }
 
+/* ================================================================ quiz: ways around */
+
+/* The way from any game page to the hub: its name, what's there, and an arrow. */
+.qz-hub { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; margin-top: 16px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; transition: border-color .2s var(--ease), background-color .2s var(--ease); }
+.qz-hub-t { display: flex; flex-direction: column; min-width: 0; text-align: left; line-height: 1.3; }
+.qz-hub-t b { font-size: 15px; font-weight: 650; }
+.qz-hub-t small { font-size: 12.5px; color: var(--ink-3); }
+.qz-hub svg { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s var(--ease); }
+.qz-hub:active svg { transform: translateX(3px); }
+@media (hover: hover) { .qz-hub:hover { border-color: var(--line-2); background: var(--surface-2); } .qz-hub:hover svg { transform: translateX(3px); } }
+.qz-hub:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.qz-res .qz-hub { width: 100%; max-width: 360px; }
+/* The kicker's own margin rule wins over the review heading's, which left the hub sitting on the dashed line. */
+.qz-res .qz-kicker.qz-review-h { margin-top: 24px; }
+@media (max-width: 560px) { .qz-res .qz-hub { margin-inline: auto; } }
+@media (prefers-reduced-motion: reduce) {
+  .qz-hub, .qz-hub svg { transition: none; }
+  .qz-hub:active svg { transform: none; }
+}
+
 /* ================================================================ talk: navigation (assets/js/talk.js) */
 
 /* ---------------------------------------------------------------- dialogue: search */
