@@ -576,15 +576,14 @@ details.tv .table-wrap { margin-top: 10px; max-height: 360px; overflow: auto; }
 .phrase-total { font-size: 14px; color: var(--ink-3); }
 
 /* palette (jump to) */
-.palette { position: fixed; inset: 0; z-index: 95; background: rgb(10 10 12 / 40%); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); display: grid; justify-items: center; align-items: start; padding: 12vh 16px 16px; animation: fade .2s; }
-.palette-box { width: min(620px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-lg); overflow: hidden; animation: rise .3s var(--ease); }
+.palette { position: fixed; inset: 0; z-index: 95; background: rgb(10 10 12 / 40%); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); display: grid; justify-items: center; align-items: start; padding: 12vh 16px 16px; }
+.palette-box { width: min(620px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-lg); overflow: hidden; }
 .palette-input { display: flex; gap: 10px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); }
 .palette-input svg { width: 20px; height: 20px; fill: none; stroke: var(--ink-3); stroke-width: 1.8; }
 .palette-input input { flex: 1; border: 0; background: transparent; font: 400 18px var(--sans); color: var(--ink); outline: none; min-width: 0; }
 #palette-list { list-style: none; margin: 0; padding: 6px; max-height: 56vh; overflow: auto; }
 #palette-list li a { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 10px; text-decoration: none; font-size: 14.5px; align-items: center; }
 #palette-list li a small { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
-#palette-list li a.sel, #palette-list li a:hover { background: var(--bg-2); }
 #palette-list .empty { padding: 18px 12px; color: var(--ink-3); font-size: 14px; }
 
 /* footer */
@@ -1934,11 +1933,6 @@ details.tv .table-wrap { overflow-y: auto; }
   .pal-close .pc-word { display: inline; }
 }
 
-/* fan-04, palette half: the selected result was --bg-2 on a --surface box, nearly invisible in dark.
-   A blue tint plus an accent bar marks the row Enter will open, in both themes. Must come after
-   `#palette-list li a.sel, #palette-list li a:hover` (style.css ~601), same specificity. */
-#palette-list li a.sel { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
-
 /* fan-05: on phones the "who answers whom" names now sit in their own column outside the scroller
    (charts.js matrix() builds the split and its inline layout). The edge fade goes away once the last
    column is in view: matrix() toggles .at-end on .matrix-wrap. Extends `.matrix-wrap::after` (style.css ~524). */
@@ -2583,6 +2577,24 @@ a.tk-pair:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px;
 /* The ring sits just outside the pill, in the 2px the scroller leaves round them, so the lit copy can't cover it. */
 .secbar .pills.scroll a.pill:focus-visible { outline-offset: 0; }
 
+/* ---------------------------------------------------------------- search (#palette, assets/js/app.js)
+
+   It fades in and the box rises 12px; out is quicker. The list itself never animates, so typing stays instant.
+   .pal-hl is the one block behind the selected row, and only it moves. It keeps the blue tint and accent bar
+   the selected row had (plain --bg-2 was nearly invisible in dark). */
+.palette { opacity: 0; transition: opacity .15s ease-in; }
+.palette.open { opacity: 1; transition: opacity .2s var(--ease); }
+.palette-box { transform: translateY(12px); transition: transform .15s ease-in; }
+.palette.open .palette-box { transform: none; transition: transform .26s var(--ease); }
+#palette-list { position: relative; }
+#palette-list li a { position: relative; }
+.pal-hl {
+  position: absolute; left: 6px; right: 6px; top: 0; border-radius: 10px; background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); pointer-events: none;
+  opacity: 0; transition: transform .16s var(--ease), opacity .12s;
+}
+.pal-hl.show { opacity: 1; }
+.pal-hl.snap { transition: none; }
+
 /* ---------------------------------------------------------------- reduced motion
 
    The rule near the top of this file already cuts every transition to nothing. These put a plain fade back
@@ -2596,4 +2608,7 @@ a.tk-pair:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px;
   .nav-hl { transition-duration: .15s !important; }
   .np-cut, .np.open .np-cut { transform: none; transition: opacity .15s !important; }
   .sec-hl { transition: opacity .15s !important; }
+  .palette, .palette.open { transition: opacity .15s !important; }
+  .palette-box, .palette.open .palette-box { transform: none; }
+  .pal-hl { transition: none !important; }
 }

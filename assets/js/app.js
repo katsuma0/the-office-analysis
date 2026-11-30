@@ -283,6 +283,23 @@ let items = [];
 let sel = 0;
 let opener = null;
 let indexCache;
+// Says whether search is open. `hidden` goes on only after the fade out, so it can't be the answer.
+let palOpen = false;
+// One block behind the selected row. It slides when the arrows or the pointer move the selection, and is put
+// straight in place when the list is drawn again, so typing never waits on it.
+const palHl = document.createElement('li');
+palHl.className = 'pal-hl';
+palHl.setAttribute('role', 'presentation');
+palHl.setAttribute('aria-hidden', 'true');
+function lightRow(a, slide) {
+  if (!a) { palHl.classList.remove('show'); return; }
+  palHl.classList.toggle('snap', !slide || !palHl.classList.contains('show'));
+  palHl.style.height = `${a.offsetHeight}px`;
+  palHl.style.transform = `translateY(${a.offsetTop}px)`;
+  if (palHl.classList.contains('snap')) void palHl.offsetWidth;
+  palHl.classList.remove('snap');
+  palHl.classList.add('show');
+}
 
 // Every game on the quiz page, Mixed Bag included. Search and the nav's Play panel both list them.
 const GAMES = [...QUIZ_TYPES.map((t) => ({ id: t.id, name: t.name })), { id: 'mixed', name: 'Mixed Bag' }];
@@ -343,36 +360,53 @@ function draw() {
     ? items.map((i, k) => `<li role="presentation"><a href="${i.h}" id="pal-${k}" class="${k === 0 ? 'sel' : ''}" role="option" aria-selected="${k === 0}">${esc(i.t)}<small>${esc(i.s)}</small></a></li>`).join('')
     : '<li class="empty">Nothing by that name. Not even in the annex.</li>';
   q.setAttribute('aria-activedescendant', items.length ? 'pal-0' : '');
+  list.prepend(palHl);
+  palHl.classList.remove('show');
+  lightRow($('a', list), false);
 }
 function select(k) {
   const links = $$('a', list);
   if (!links.length) return;
   sel = (k + links.length) % links.length;
   links.forEach((a, i) => { a.classList.toggle('sel', i === sel); a.setAttribute('aria-selected', String(i === sel)); });
+  lightRow(links[sel], true);
   links[sel].scrollIntoView({ block: 'nearest' });
   q.setAttribute('aria-activedescendant', links[sel].id);
 }
 function openPal(from) {
-  if (!pal.hidden) return;
+  if (palOpen) return;
+  palOpen = true;
   closeSheet();
   closeNavPanel();
   // from: where focus goes when search closes, when that isn't whatever has it now.
   opener = from instanceof Element ? from : document.activeElement;
   pal.hidden = false;
+  pal.inert = false;
   q.value = '';
   // The long hint is cut off mid-word in a phone's narrow box.
   q.placeholder = innerWidth < 520 ? 'Search the site' : 'Episode, character, page, or any word…';
   draw();
+  // The closed look has to be drawn once, or there is nothing to fade from. A search reopened while it is still
+  // fading out turns round from where it is.
+  void pal.offsetHeight;
+  pal.classList.add('open');
   lock();
   // preventScroll: the box is fixed to the screen, but focusing it still dragged the page half a screen up.
   q.focus({ preventScroll: true });
 }
 function closePal(restoreFocus = true) {
-  if (pal.hidden) return;
-  pal.hidden = true;
+  if (!palOpen) return;
+  palOpen = false;
+  pal.classList.remove('open');
+  // Nothing in a closing box takes a key or a tap.
+  pal.inert = true;
   unlock();
+  afterExit(pal, () => { if (!palOpen) pal.hidden = true; }, 300);
   // Without preventScroll the browser scrolls to where the sticky header's button "really" is, half a screen up.
   if (restoreFocus) opener?.focus?.({ preventScroll: true });
+  // When there was nothing to go back to, the box would keep the keyboard until the browser noticed it went
+  // inert, and a quick "/" in that gap counted as typing.
+  if (pal.contains(document.activeElement)) document.activeElement.blur();
 }
 $('#open-search').addEventListener('click', openPal);
 $('#palette-close').addEventListener('click', () => closePal());
@@ -402,7 +436,7 @@ q.addEventListener('keydown', (e) => {
 });
 $('#palette-close').addEventListener('keydown', (e) => { if (e.key === 'Tab') { e.preventDefault(); q.focus(); } });
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (!pal.hidden) closePal(); else if (sheetOpen) { closeSheet(); menu.focus({ preventScroll: true }); } }
+  if (e.key === 'Escape') { if (palOpen) closePal(); else if (sheetOpen) { closeSheet(); menu.focus({ preventScroll: true }); } }
   const typing = /input|textarea|select/i.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
   if (!typing && (e.key === '/' || (e.key === 'k' && (e.metaKey || e.ctrlKey)))) { e.preventDefault(); openPal(); }
 });
