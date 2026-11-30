@@ -592,6 +592,15 @@ export function dundies(D, lines) {
       addEventListener('hashchange', onHash);
       light(spot());
 
+      // With motion reduced the router draws the page and puts a returning reader back before the speeches have
+      // arrived. They lengthen the shelves, and the browser's scroll anchoring then carried the reader 64px past
+      // where they left. The saved place was measured with the speeches in, so anchoring stays off until the
+      // reader does something or the address changes.
+      const de = document.documentElement.style;
+      const ins = ['wheel', 'touchstart', 'keydown', 'pointerdown', 'hashchange'];
+      const still = () => { de.overflowAnchor = ''; ins.forEach((t) => removeEventListener(t, still, true)); };
+      de.overflowAnchor = 'none';
+      ins.forEach((t) => addEventListener(t, still, { capture: true, passive: true }));
       REAL.forEach((cer, ci) => {
         if (!cer.ep) return;
         lines(cer.ep.s).then((rows) => {
