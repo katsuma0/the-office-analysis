@@ -7,7 +7,7 @@ import * as Fun from './fun.js';
 import * as Endless from './endless.js';
 import { TYPES as QUIZ_TYPES } from './qgen.js';
 import { PAGES, SPOTS, OLD } from './sitemap.js';
-import { drawNav, markCurrent, sectionBar, tour, toTop, arriveAt, steadyBars } from './wayfinding.js';
+import { drawNav, markCurrent, sectionBar, tour, toTop, arriveAt, steadyBars, afterExit, sheetTouch, navData, closeNavPanel } from './wayfinding.js';
 
 const app = $('#app');
 let D;
@@ -98,6 +98,19 @@ const path = () => pathOf(location.hash);
 
 let current = null;
 let shown = null; // the route of the page on screen, without any @anchor
+
+// While one page fades into the next, the browser sends every tap to the document, so a tap on the menu button
+// just after following a link did nothing. A tap that lands on a header link or button in that half second is
+// passed on to it. Taps on the page itself are still swallowed: what was under the finger is on its way out.
+let fading = null;
+document.addEventListener('click', (e) => {
+  if (!fading || e.target !== document.documentElement) return;
+  const hit = $$('.top a, .top button').find((el) => {
+    const r = el.getBoundingClientRect();
+    return r.width && el.checkVisibility() && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+  });
+  hit?.click();
+});
 function render(ev) {
   const p = path();
   // "#app" from the skip link, or anything else that isn't a route, isn't a page change.
@@ -120,6 +133,7 @@ function render(ev) {
   const restore = !fwd && scrollMemo.has(p) ? scrollMemo.get(p) : null;
   closeSheet();
   closePal(false);
+  closeNavPanel();
   // A link to a marked spot on the page already showing (an award from the Dundies index, "Findings" in the menu
   // while halfway down Findings) is a jump, not a page change: move there and leave the page as it is. Only
   // spots a page marked with data-sec or data-jump count; any other @anchor is that page's own business.
@@ -166,8 +180,10 @@ function render(ev) {
   };
   if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches && app.dataset.ready) {
     const vt = document.startViewTransition(go);
+    fading = vt;
     vt.ready.catch(() => {});
-    vt.finished.catch(() => {});
+    // A newer page change skips this one; only the last to start says when fading is over.
+    vt.finished.catch(() => {}).finally(() => { if (fading === vt) fading = null; });
   } else go();
   app.dataset.ready = '1';
 }
@@ -211,18 +227,50 @@ steadyBars();
 const sheet = $('#sheet');
 const sheetBack = $('#sheet-back');
 const menu = $('#menu');
-function closeSheet() { sheet.hidden = true; sheetBack.hidden = true; menu.setAttribute('aria-expanded', 'false'); unlock(); }
-menu.addEventListener('click', () => {
-  const open = sheet.hidden;
-  sheet.hidden = !open;
-  sheetBack.hidden = !open;
-  menu.setAttribute('aria-expanded', String(open));
-  if (open) lock(); else unlock();
-});
+// Whether the menu is open is this flag, not `hidden`: the menu stays in the page while it slides away, and
+// `hidden` only goes on when that is over. A tap in between has to read it as closed and open it again.
+let sheetOpen = false;
+// With nothing to scroll, a flick up anywhere on the menu closes it (sheetTouch); with something to scroll, the
+// same finger is scrolling. Worked out again on resize: a phone turned sideways changes the answer.
+const fitSheet = () => sheet.classList.toggle('fits', sheet.scrollHeight <= sheet.clientHeight + 1);
+function openSheet() {
+  if (sheetOpen) return;
+  sheetOpen = true;
+  sheet.hidden = false;
+  sheetBack.hidden = false;
+  sheet.inert = false;
+  // After `hidden` comes off: a box that isn't displayed can't be scrolled or measured.
+  sheet.scrollTop = 0;
+  fitSheet();
+  // The closed position has to be drawn once, or there is nothing to move from.
+  void sheet.offsetHeight;
+  sheet.classList.add('open');
+  sheetBack.classList.add('open');
+  menu.setAttribute('aria-expanded', 'true');
+  menu.setAttribute('aria-label', 'Close menu');
+  lock();
+}
+function closeSheet() {
+  if (!sheetOpen) return;
+  sheetOpen = false;
+  sheet.classList.remove('open');
+  sheetBack.classList.remove('open');
+  // Nothing in a closing menu takes focus or a tap.
+  sheet.inert = true;
+  menu.setAttribute('aria-expanded', 'false');
+  menu.setAttribute('aria-label', 'Menu');
+  unlock();
+  afterExit(sheet, () => { if (!sheetOpen) { sheet.hidden = true; sheetBack.hidden = true; } });
+}
+menu.addEventListener('click', () => (sheetOpen ? closeSheet() : openSheet()));
+sheetTouch(sheet, closeSheet);
 // Any tap that isn't on a menu link closes the menu: the dimmed page below it, the blank part of the menu itself,
 // or the empty header. iPhone Safari only reports taps on elements that listen for them, so the backdrop is a
 // real element with its own listener rather than a catch-all on the document.
-sheet.addEventListener('click', closeSheet);
+sheet.addEventListener('click', (e) => {
+  // Search takes over from the menu. Focus goes back to the menu button after it, as the row itself is gone.
+  if (e.target.closest('.sh-search')) openPal(menu); else closeSheet();
+});
 sheetBack.addEventListener('click', closeSheet);
 // A link to the page already showing changes nothing in the address, so nothing would happen. In the nav, the
 // menu and the logo it means "take me back to the top".
@@ -230,9 +278,12 @@ document.addEventListener('click', (e) => {
   const a = e.target.closest('.nav a, #sheet a, .brand');
   if (a && a.getAttribute('href') === (location.hash || '#/')) window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
 });
-$('.top').addEventListener('click', (e) => { if (!sheet.hidden && !e.target.closest('a, button')) closeSheet(); });
+$('.top').addEventListener('click', (e) => { if (sheetOpen && !e.target.closest('a, button')) closeSheet(); });
 // The menu button only shows while the top nav doesn't fit; once it's gone, so is the menu.
-addEventListener('resize', () => { if (!sheet.hidden && getComputedStyle(menu).display === 'none') closeSheet(); });
+addEventListener('resize', () => {
+  if (!sheetOpen) return;
+  if (getComputedStyle(menu).display === 'none') closeSheet(); else fitSheet();
+});
 
 let locks = 0;
 function lock() { locks++; document.body.style.overflow = 'hidden'; }
@@ -247,6 +298,26 @@ let items = [];
 let sel = 0;
 let opener = null;
 let indexCache;
+// Says whether search is open. `hidden` goes on only after the fade out, so it can't be the answer.
+let palOpen = false;
+// One block behind the selected row. It slides when the arrows or the pointer move the selection, and is put
+// straight in place when the list is drawn again, so typing never waits on it.
+const palHl = document.createElement('li');
+palHl.className = 'pal-hl';
+palHl.setAttribute('role', 'presentation');
+palHl.setAttribute('aria-hidden', 'true');
+function lightRow(a, slide) {
+  if (!a) { palHl.classList.remove('show'); return; }
+  palHl.classList.toggle('snap', !slide || !palHl.classList.contains('show'));
+  palHl.style.height = `${a.offsetHeight}px`;
+  palHl.style.transform = `translateY(${a.offsetTop}px)`;
+  if (palHl.classList.contains('snap')) void palHl.offsetWidth;
+  palHl.classList.remove('snap');
+  palHl.classList.add('show');
+}
+
+// Every game on the quiz page, Mixed Bag included. Search and the nav's Play panel both list them.
+const GAMES = [...QUIZ_TYPES.map((t) => ({ id: t.id, name: t.name })), { id: 'mixed', name: 'Mixed Bag' }];
 
 function index() {
   if (indexCache) return indexCache;
@@ -258,7 +329,7 @@ function index() {
     ...SPOTS.map((x) => ({ ...x, pri: 1 })),
     ...(D.dundies || []).map((d) => ({ t: d.award, s: 'Dundie', h: `#/dundies@${d.id}`, k: `${d.k} dundie award`, pri: 1 })),
     ...(D.couples || []).map((c) => ({ t: `${c.a} & ${c.b}`, s: 'Couples Discount', h: `#/couples@${slug(`${c.a}-${c.b}`)}`, k: `${c.a} and ${c.b}|${c.b} and ${c.a}|${c.b} ${c.a}`, pri: 1 })),
-    ...QUIZ_TYPES.map((q) => ({ t: q.name, s: 'Quiz game', quiz: q.id, k: 'game play', pri: 2 })), { t: 'Mixed Bag', s: 'Quiz game', quiz: 'mixed', k: 'game play', pri: 2 },
+    ...GAMES.map((g) => ({ t: g.name, s: 'Quiz game', quiz: g.id, k: 'game play', pri: 2 })),
     { t: OLD.name, s: 'My first version, from 2023', h: OLD.h, k: 'old original first r report', pri: 2 },
   ];
   D.seasons.forEach((s) => out.push({ t: `Season ${s.n}`, s: s.year === s.endYear ? `${s.year}` : `${s.year} to ${s.endYear}`, h: `#/season/${s.n}`, pri: 2 }));
@@ -304,34 +375,53 @@ function draw() {
     ? items.map((i, k) => `<li role="presentation"><a href="${i.h}" id="pal-${k}" class="${k === 0 ? 'sel' : ''}" role="option" aria-selected="${k === 0}">${esc(i.t)}<small>${esc(i.s)}</small></a></li>`).join('')
     : '<li class="empty">Nothing by that name. Not even in the annex.</li>';
   q.setAttribute('aria-activedescendant', items.length ? 'pal-0' : '');
+  list.prepend(palHl);
+  palHl.classList.remove('show');
+  lightRow($('a', list), false);
 }
 function select(k) {
   const links = $$('a', list);
   if (!links.length) return;
   sel = (k + links.length) % links.length;
   links.forEach((a, i) => { a.classList.toggle('sel', i === sel); a.setAttribute('aria-selected', String(i === sel)); });
+  lightRow(links[sel], true);
   links[sel].scrollIntoView({ block: 'nearest' });
   q.setAttribute('aria-activedescendant', links[sel].id);
 }
-function openPal() {
-  if (!pal.hidden) return;
-  if (!sheet.hidden) closeSheet();
-  opener = document.activeElement;
+function openPal(from) {
+  if (palOpen) return;
+  palOpen = true;
+  closeSheet();
+  closeNavPanel();
+  // from: where focus goes when search closes, when that isn't whatever has it now.
+  opener = from instanceof Element ? from : document.activeElement;
   pal.hidden = false;
+  pal.inert = false;
   q.value = '';
   // The long hint is cut off mid-word in a phone's narrow box.
   q.placeholder = innerWidth < 520 ? 'Search the site' : 'Episode, character, page, or any word…';
   draw();
+  // The closed look has to be drawn once, or there is nothing to fade from. A search reopened while it is still
+  // fading out turns round from where it is.
+  void pal.offsetHeight;
+  pal.classList.add('open');
   lock();
   // preventScroll: the box is fixed to the screen, but focusing it still dragged the page half a screen up.
   q.focus({ preventScroll: true });
 }
 function closePal(restoreFocus = true) {
-  if (pal.hidden) return;
-  pal.hidden = true;
+  if (!palOpen) return;
+  palOpen = false;
+  pal.classList.remove('open');
+  // Nothing in a closing box takes a key or a tap.
+  pal.inert = true;
   unlock();
+  afterExit(pal, () => { if (!palOpen) pal.hidden = true; }, 300);
   // Without preventScroll the browser scrolls to where the sticky header's button "really" is, half a screen up.
   if (restoreFocus) opener?.focus?.({ preventScroll: true });
+  // When there was nothing to go back to, the box would keep the keyboard until the browser noticed it went
+  // inert, and a quick "/" in that gap counted as typing.
+  if (pal.contains(document.activeElement)) document.activeElement.blur();
 }
 $('#open-search').addEventListener('click', openPal);
 $('#palette-close').addEventListener('click', () => closePal());
@@ -361,7 +451,7 @@ q.addEventListener('keydown', (e) => {
 });
 $('#palette-close').addEventListener('keydown', (e) => { if (e.key === 'Tab') { e.preventDefault(); q.focus(); } });
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { if (!pal.hidden) closePal(); else if (!sheet.hidden) { closeSheet(); menu.focus(); } }
+  if (e.key === 'Escape') { if (palOpen) closePal(); else if (sheetOpen) { closeSheet(); menu.focus({ preventScroll: true }); } }
   const typing = /input|textarea|select/i.test(document.activeElement?.tagName) || document.activeElement?.isContentEditable;
   if (!typing && (e.key === '/' || (e.key === 'k' && (e.metaKey || e.ctrlKey)))) { e.preventDefault(); openPal(); }
 });
@@ -369,6 +459,7 @@ addEventListener('keydown', (e) => {
 // ---------------------------------------------------------------- go
 
 load().then(() => {
+  navData(D, { games: GAMES, level: quizLevel });
   addEventListener('hashchange', (ev) => render(ev));
   render();
 }).catch((err) => {

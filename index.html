@@ -64,10 +64,12 @@
           <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
         </button>
         <button class="icon-btn menu-btn" id="menu" aria-label="Menu" aria-expanded="false" aria-controls="sheet">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="mb-1" d="M4 7h16"/><path class="mb-2" d="M4 12h16"/><path class="mb-3" d="M4 17h16"/></svg>
         </button>
       </div>
     </div>
+    <!-- What is inside each page, shown under its nav link where there is a mouse. Filled by assets/js/wayfinding.js. -->
+    <div class="np" id="nav-panel" hidden inert></div>
   </header>
 
   <div class="sheet-back" id="sheet-back" hidden></div>
