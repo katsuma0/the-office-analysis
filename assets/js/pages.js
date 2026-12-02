@@ -912,17 +912,26 @@ const clipTile = (c, i) => `<li class="clip" style="--d:${(i * 0.07).toFixed(2)}
         <a class="clip-out" href="https://www.youtube.com/watch?v=${c.id}" target="_blank" rel="noopener" aria-label="On YouTube: ${esc(c.t)}">On YouTube${CLIP_OUT}</a>
       </li>`;
 const CLIP_HEAD = '<h3 class="card-title">Clips</h3><p class="card-sub">From the show’s own YouTube channel.</p>';
-const CLIP_WAIT = `<ul class="clip-set" aria-hidden="true">${'<li class="clip clip-wait"><div class="clip-box"></div><p class="clip-t">&nbsp;</p><span class="clip-out">&nbsp;</span></li>'.repeat(3)}</ul>`;
+// How many clips each episode has, by episode id (0 to 187), counted from data/clips.json as it shipped. The list is
+// one file for every episode, so without this the page can't know before it lands how much room to hold. If the
+// two ever disagree, the block still fills in and redraw() keeps the reader's place.
+const CLIP_N = '10101221122211231332202222132032212213113313222332332232332313303332222130222330231011223133111213232121121111111020121122133222112111211112201121231301211322100233212122122220112001122121';
+const clipGuess = (id) => { const n = Number(CLIP_N[id]); return Number.isInteger(n) ? n : 3; };
+const clipWait = (n) => `<ul class="clip-set" aria-hidden="true">${'<li class="clip clip-wait"><div class="clip-box"></div><p class="clip-t">&nbsp;</p><span class="clip-out">&nbsp;</span></li>'.repeat(n)}</ul>`;
 const clipsOut = (e) => `<p class="clip-none"><a class="clip-out" href="${esc(`https://www.youtube.com/results?search_query=${encodeURIComponent(`The Office US ${e.t}`)}`)}" target="_blank" rel="noopener">Clips of this one on YouTube${CLIP_OUT}</a></p>`;
 
 // What the block holds: the tiles; one link out when the episode has none or the list didn't load; or, while the
-// list is still on its way, tile-shaped placeholders that keep the room.
+// list is still on its way, as many tile-shaped placeholders as there will be tiles (none: the link out at once).
+const clipsWaiting = (e) => !clipEps && !clipMiss && clipGuess(e.id) > 0;
 function clipsInner(e) {
-  if (!clipEps) return clipMiss ? clipsOut(e) : CLIP_HEAD + CLIP_WAIT;
+  if (!clipEps) {
+    const n = clipGuess(e.id);
+    return clipMiss || !n ? clipsOut(e) : CLIP_HEAD + clipWait(n);
+  }
   const list = clipsOf(e.id);
   return list.length ? `${CLIP_HEAD}<ul class="clip-set rv" role="list">${list.map(clipTile).join('')}</ul>` : clipsOut(e);
 }
-const clipsSection = (e) => `<section class="wrap ep-clips" id="clips"${clipEps || clipMiss ? '' : ' aria-busy="true"'}>${clipsInner(e)}</section>`;
+const clipsSection = (e) => `<section class="wrap ep-clips" id="clips"${clipsWaiting(e) ? ' aria-busy="true"' : ''}>${clipsInner(e)}</section>`;
 
 // Put every player in the block back to its thumbnail.
 function clipsStop(sec) {
@@ -983,11 +992,14 @@ function clipsWire(sec, e) {
     sec.removeAttribute('aria-busy');
     const html = clipsInner(e);
     if (html === had) return;
-    // A reader who has already scrolled past the block keeps their place when its height changes.
+    // The placeholders match the count, but a title that wraps to a second line still changes the height a little.
+    // When the block starts above the middle of the screen the reader is looking at it or past it, so what is
+    // below it stays put and the change goes upward, out of sight or into the block itself.
     const below = sec.nextElementSibling;
     const y0 = below ? below.getBoundingClientRect().top : 0;
+    const keep = below && sec.getBoundingClientRect().top < innerHeight / 2;
     sec.innerHTML = html;
-    if (below && y0 < 64) {
+    if (keep) {
       const dy = below.getBoundingClientRect().top - y0;
       if (Math.abs(dy) >= 1) window.scrollBy({ top: dy, behavior: 'instant' });
     }

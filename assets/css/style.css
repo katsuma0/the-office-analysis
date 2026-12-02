@@ -2263,7 +2263,8 @@ body { padding-top: 63px; }
 .clip-none { margin: 16px 0 0; line-height: 18px; }
 .clip-none .clip-out { margin-top: 0; }
 
-/* While the list is on its way: the same boxes with nothing in them, so the charts below don't move when it lands.
+/* While the list is on its way: as many empty boxes as the episode has clips (a lone one full width on a phone, by
+   the same :only-child rule), so the charts below don't move when it lands.
    The title and link keep their real metrics (a non-breaking space each) and a grey bar is painted where the words go. */
 .clip-wait { animation: clip-wait .9s ease-in-out infinite alternate; }
 .clip-wait .clip-box { background: var(--line); box-shadow: none; }
