@@ -2445,6 +2445,68 @@ a.cp-row, a.cp-frow { text-decoration: none; min-height: 40px; }
   .qz-hub:active svg { transform: none; }
 }
 
+/* ================================================================ quiz: one screen of choices (assets/js/endless.js, quiz.js) */
+
+/* One narrow column on every quiz page, so a laptop reads it the way a phone does. */
+.eq-hub, .eq-play { max-width: calc(720px + 2 * var(--pad)); padding-top: clamp(20px, 4vw, 44px); }
+.eq-hub-h, .eq-play-h { font-size: clamp(34px, 5vw, 48px); line-height: 1.05; margin: 0 0 18px; }
+.eq-play-h { font-size: clamp(26px, 4vw, 36px); margin-bottom: 14px; }
+
+/* hub: today's five */
+.eq-today { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 14px 20px; border-radius: 16px; background: var(--accent); color: var(--accent-ink); text-decoration: none; font: 650 18px/1.2 var(--sans); box-shadow: var(--shadow); transition: transform .2s var(--ease); }
+.eq-today svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.eq-today b { font-variant-numeric: tabular-nums; }
+.eq-today:active { transform: scale(.98); }
+@media (hover: hover) { .eq-today:hover { transform: translateY(-2px); } }
+
+/* hub: one difficulty for every game */
+.eq-pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 20px 0 12px; padding: 4px; border-radius: 14px; background: var(--bg-2); border: 1px solid var(--line); }
+.eq-pick button { min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); font: 600 15px/1 var(--sans); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .2s var(--ease), color .2s var(--ease); }
+.eq-pick button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.eq-pick button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* hub: the games, names only */
+.eq-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 640px) { .eq-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.eq-tile { display: flex; align-items: center; min-height: 56px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); text-decoration: none; font: 600 14.5px/1.25 var(--sans); transition: transform .15s var(--ease), border-color .2s var(--ease); -webkit-tap-highlight-color: transparent; }
+.eq-tile.mix { grid-column: 1 / -1; justify-content: center; background: var(--surface-2); border-color: var(--line-2); }
+.eq-tile:active { transform: scale(.97); }
+@media (hover: hover) { .eq-tile:hover { border-color: var(--ink-3); } }
+.eq-tile:focus-visible, .eq-today:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* hub: the ledger, one line until opened */
+.eq-led { margin-top: 20px; border-top: 1px solid var(--line); }
+.eq-led summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; cursor: pointer; list-style: none; font-size: 15px; color: var(--ink-2); }
+.eq-led summary::-webkit-details-marker { display: none; }
+.eq-led summary::after { content: ""; flex: none; width: 8px; height: 8px; margin-right: 4px; border-right: 2px solid var(--ink-3); border-bottom: 2px solid var(--ink-3); transform: rotate(45deg); transition: transform .2s var(--ease); }
+.eq-led[open] summary::after { transform: rotate(-135deg); }
+.eq-led summary b { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums; }
+.eq-led-r { margin-left: auto; color: var(--ink-3); font-size: 13.5px; }
+.eq-led .table-wrap { margin-top: 4px; }
+.eq-led td:first-child { white-space: normal; }
+.eq-led td a { text-decoration: none; color: var(--ink); }
+.eq-led .btn { margin: 14px 0 4px; }
+
+/* play: the way back, the score line */
+.eq-back { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-bottom: 4px; color: var(--ink-2); font-size: 14.5px; font-weight: 600; text-decoration: none; }
+.eq-back svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transform: scaleX(-1); }
+@media (hover: hover) { .eq-back:hover { color: var(--ink); } }
+.eq-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 14px 2px 0; font-size: 13.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.eq-stats:empty { display: none; }
+.eq-stats b { color: var(--ink); font-weight: 650; }
+.eq-stats .eq-toast { margin: 0; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 650; line-height: 1.3; animation: none; }
+.eq-play .qz-card { animation-duration: .25s; }
+.eq-play .qz-loading { min-height: 280px; }
+.eq-play .qz-tabs { max-width: none; }
+.eq-play .qz-tab { min-height: 48px; align-items: center; text-align: center; }
+.qz-res .qz-review { margin-top: 24px; padding-top: 8px; border-top: 1px dashed var(--line-2); }
+
+@media (prefers-reduced-motion: reduce) {
+  .eq-today, .eq-tile, .eq-pick button, .eq-led summary::after { transition: none; }
+  .eq-today:active, .eq-tile:active { transform: none; }
+  .eq-play .qz-card { animation: none; }
+}
+
 /* ================================================================ talk: navigation (assets/js/talk.js) */
 
 /* ---------------------------------------------------------------- dialogue: search */
