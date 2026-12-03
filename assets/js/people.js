@@ -1,4 +1,5 @@
 import { $, $$, esc, fmt, slug, color, initials, count, hbars, epCode, hover, tip, tableView } from './ui.js';
+import { face } from './faces.js';
 import { mount, columns, epTip } from './charts.js';
 import { badges, epRow } from './pages.js';
 import { PAGES } from './sitemap.js';
@@ -666,7 +667,7 @@ export function character(D, key, lines) {
     <section class="wrap page-head" style="--cc:${cc}">
       <div class="crumbs"><a href="${CHARS.h}">${esc(CHARS.name)}</a><span>/</span><span>${esc(c.name)}</span></div>
       <div class="char-hero">
-        <span class="avatar" style="--cc:${cc}">${esc(initials(c.name))}</span>
+        <span class="avatar" style="--cc:${cc}">${esc(initials(c.name))}${face(c.key)}</span>
         <div>
           <p class="eyebrow">${c.rank === 1 ? 'Most lines in the show' : `${fmt.ordinal(c.rank)} most lines`}</p>
           <h1 style="font-size:clamp(42px,7vw,88px)">${esc(c.name)}</h1>
@@ -1084,7 +1085,7 @@ export function crew(D) {
           : d <= 10 ? `${esc(p.char)}'s share is about the same either way${d ? `, ${d}% ${dir}` : ''}.`
             : `${esc(p.char)}'s share is ${d}% ${dir} when ${esc(who)} is in charge.`;
         return `<div class="card cc-card rv" style="--d:${i * 0.04}s;--cc:${color(p.char)}">
-          <div class="who"><span class="avatar">${esc(initials(p.person))}</span><div><a href="#/person/${slug(p.person)}" style="font-weight:650;text-decoration:none">${esc(p.person)}</a><div class="small muted">Plays <a href="#/character/${slug(p.char)}">${esc(p.char)}</a> · ${what}</div></div></div>
+          <div class="who"><span class="avatar">${esc(initials(p.person))}${face(p.char)}</span><div><a href="#/person/${slug(p.person)}" style="font-weight:650;text-decoration:none">${esc(p.person)}</a><div class="small muted">Plays <a href="#/character/${slug(p.char)}">${esc(p.char)}</a> · ${what}</div></div></div>
           <div class="vs">
             <div><b>${fmt.pct(p.shareMine)}</b><span>of the lines in ${esc(who)}'s ${fmt.plural(p.nMine, 'episode')} with ${esc(p.char)}</span></div>
             <div><b>${fmt.pct(p.shareOther)}</b><span>in every other ${esc(p.char)} episode</span></div>
