@@ -2167,6 +2167,16 @@ a.cp-row, a.cp-frow { text-decoration: none; min-height: 40px; }
 .cp-pages { gap: 0 18px; margin-top: 4px; }
 .cp-pages .link-arrow { min-height: 40px; }
 
+/* ================================================================ character faces (assets/js/faces.js) */
+/* The photo sits on top of the initials, so a photo that fails leaves the initials. faces.js places each one. */
+.avatar { overflow: hidden; isolation: isolate; }
+.avatar .av-img { position: absolute; max-width: none; height: auto; z-index: -1; opacity: 0; transition: opacity .3s var(--ease); }
+.avatar .av-img.on { opacity: 1; }
+.avatar:has(.av-img.on) { color: transparent; }
+/* The ring is drawn above the photo so the character's colour still frames it. */
+.avatar:has(.av-img)::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--cc, var(--line)) 60%, transparent); pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .avatar .av-img { transition: none; } }
+
 /* ================================================================ episode clips */
 
 /* The clips block on an episode page, between the stats row and the charts. Each tile is a thumbnail with a play

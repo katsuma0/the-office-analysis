@@ -1,4 +1,5 @@
 import { $, $$, esc, fmt, slug, color, initials, count, hbars, arrow, epCode, tableView, hasSlot, tip, nav } from './ui.js';
+import { face } from './faces.js';
 import { skyline, spark, lollipops, barcode, seqThumb, columns, mount, seasonStrip, epTip } from './charts.js';
 import { GROUPS, PAGES } from './sitemap.js';
 
@@ -117,7 +118,7 @@ export function badges(D, list) {
   return `<div class="badges">${list.map((c, i) => `
     <a class="badge rv" style="--cc:${color(c.key)};--d:${(i % 12) * 0.035}s" href="#/character/${slug(c.key)}">
       <span class="slot"></span>
-      <span class="avatar">${esc(initials(c.name))}</span>
+      <span class="avatar">${esc(initials(c.name))}${face(c.key)}</span>
       <span class="bn">${esc(c.name)}</span>
       <span class="br">${esc(c.actor)}</span>
       <span class="bl"><span style="width:${Math.max(3, (c.lines / max) * 100)}%"></span></span>
