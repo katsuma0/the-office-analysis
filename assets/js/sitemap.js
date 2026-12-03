@@ -6,32 +6,31 @@
 // nav:  the short label in the top nav; a page without one is left out of it
 // name: the full name, used everywhere else
 // menu: a shorter name for the phone menu, where two links share a row
-// sub:  one line on what's there, for the home page directory
 // k:    other words someone might type into search to find it
 export const GROUPS = [
   {
     name: 'The show',
     pages: [
-      { key: 'seasons', k: 'season', h: '#/seasons', nav: 'Seasons', name: 'Seasons', sub: 'Nine of them, side by side.' },
-      { key: 'episodes', k: 'episodes ranked best worst lowest highest rating ratings list', h: '#/episodes', nav: 'Episodes', name: 'Every episode, ranked', menu: 'Every episode', sub: 'Best to worst, or sorted your way.' },
-      { key: 'characters', k: 'cast people character', h: '#/characters', nav: 'Characters', name: 'Characters', sub: 'Everyone with a desk.' },
-      { key: 'crew', k: 'crew directors writers director writer directed wrote', h: '#/crew', nav: 'Crew', name: 'Directors & writers', menu: 'Crew', sub: 'Who wrote and directed what.' },
+      { key: 'seasons', k: 'season', h: '#/seasons', nav: 'Seasons', name: 'Seasons' },
+      { key: 'episodes', k: 'episodes ranked best worst lowest highest rating ratings list', h: '#/episodes', nav: 'Episodes', name: 'Episodes' },
+      { key: 'characters', k: 'cast people character', h: '#/characters', nav: 'Characters', name: 'Characters' },
+      { key: 'crew', k: 'crew directors writers director writer directed wrote', h: '#/crew', nav: 'Crew', name: 'Directors & writers', menu: 'Crew' },
     ],
   },
   {
     name: 'The numbers',
     pages: [
-      { key: 'findings', k: 'analysis stats results', h: '#/findings', nav: 'Findings', name: 'Findings', sub: 'What the ratings say.' },
-      { key: 'dialogue', k: 'script search quotes lines transcript words', h: '#/dialogue', nav: 'Dialogue', name: 'Dialogue', sub: 'Search every line of the script.' },
-      { key: 'couples', k: 'couples relationships romance pairs', h: '#/couples', nav: 'Couples', name: 'Couples Discount', sub: 'Who says whose name.' },
-      { key: 'dundies', k: 'awards dundie', h: '#/dundies', nav: 'Dundies', name: 'The Dundies', sub: 'Awards, handed out by the transcript.' },
+      { key: 'findings', k: 'analysis stats results', h: '#/findings', nav: 'Findings', name: 'Findings' },
+      { key: 'dialogue', k: 'script search quotes lines transcript words', h: '#/dialogue', nav: 'Dialogue', name: 'Dialogue' },
+      { key: 'couples', k: 'couples relationships romance pairs', h: '#/couples', nav: 'Couples', name: 'Couples Discount' },
+      { key: 'dundies', k: 'awards dundie', h: '#/dundies', nav: 'Dundies', name: 'The Dundies' },
     ],
   },
   {
     name: 'Play',
     pages: [
-      { key: 'quiz', k: 'play game games trivia quizzes', h: '#/quiz', nav: 'Play', name: 'Quiz', sub: 'Endless games, three difficulties.' },
-      { key: 'daily', k: 'daily today who said it', h: '#/quiz/daily', name: 'Today’s five', sub: 'Who Said It?, five lines a day.' },
+      { key: 'quiz', k: 'play game games trivia quizzes', h: '#/quiz', nav: 'Play', name: 'Quiz' },
+      { key: 'daily', k: 'daily today who said it', h: '#/quiz/daily', name: 'Today’s five' },
     ],
   },
 ];

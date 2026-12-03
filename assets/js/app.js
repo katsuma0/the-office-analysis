@@ -161,7 +161,7 @@ function render(ev) {
       console.error(err);
       page = null;
     }
-    if (!page) page = { title: 'Not here', html: `<section class="wrap page-head"><p class="eyebrow">404</p><h1>Nobody here<br><em>but Creed.</em></h1><p class="lede">Try the <a href="#/">front page</a>, or <a href="#/quiz/daily">play Who Said It?</a> while you're here.</p></section>` };
+    if (!page) page = { title: 'Not here', html: `<section class="wrap page-head"><p class="eyebrow">404</p><h1>Nobody here<br><em>but Creed.</em></h1><p><a class="link-arrow" href="#/">Front page</a></p></section>` };
     app.innerHTML = `<div class="page">${page.html}</div>`;
     document.title = page.title ? `${page.title} · The Office, by the numbers` : 'The Office, by the numbers · Katsuma Onishi';
     page.after?.(app);
@@ -330,7 +330,7 @@ function index() {
     ...(D.dundies || []).map((d) => ({ t: d.award, s: 'Dundie', h: `#/dundies@${d.id}`, k: `${d.k} dundie award`, pri: 1 })),
     ...(D.couples || []).map((c) => ({ t: `${c.a} & ${c.b}`, s: 'Couples Discount', h: `#/couples@${slug(`${c.a}-${c.b}`)}`, k: `${c.a} and ${c.b}|${c.b} and ${c.a}|${c.b} ${c.a}`, pri: 1 })),
     ...GAMES.map((g) => ({ t: g.name, s: 'Quiz game', quiz: g.id, k: 'game play', pri: 2 })),
-    { t: OLD.name, s: 'My first version, from 2023', h: OLD.h, k: 'old original first r report', pri: 2 },
+    { t: OLD.name, s: 'Page', h: OLD.h, k: 'old original first r report', pri: 2 },
   ];
   D.seasons.forEach((s) => out.push({ t: `Season ${s.n}`, s: s.year === s.endYear ? `${s.year}` : `${s.year} to ${s.endYear}`, h: `#/season/${s.n}`, pri: 2 }));
   D.characters.forEach((c) => out.push({ t: c.name, s: 'Character', h: `#/character/${slug(c.key)}`, k: c.actor, pri: 2 }));

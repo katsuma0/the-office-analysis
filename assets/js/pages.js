@@ -29,7 +29,6 @@ const partBase = (e) => e.t.replace(/:\s*Part\s*\d+$/i, '');
 // Titles in running text get quotes, so "Goodbye, Michael" doesn't read as two items in a list.
 const epA = (e) => `“<a href="#/episode/${e.id}">${esc(e.t)}</a>”`;
 const charA = (D, k) => (D.char[k] ? `<a href="#/character/${slug(k)}">${esc(k)}</a>` : esc(k));
-const fullA = (c) => `<a href="#/character/${slug(c.key)}">${esc(c.name)}</a>`;
 const personA = (D, p) => (D.people[slug(p)] ? `<a href="#/person/${slug(p)}">${esc(p)}</a>` : esc(p));
 const searchHref = (w) => `#/dialogue/q/${encodeURIComponent(w)}`;
 const seaA = (n, label = `season ${n}`) => `<a href="#/season/${n}">${label}</a>`;
@@ -57,39 +56,6 @@ function extremes(eps) {
 
 // Lines repaired from mojibake carry real em dashes; the rest of the transcript writes them as hyphens, so match that.
 const scriptLine = ([, sp, tx]) => `<div class="ln"><span class="sp"><i class="dot" style="background:${color(sp)}"></i>${esc(sp)}</span><span class="tx">${esc(String(tx).replace(/\s*\u2014\s*/g, '--'))}</span></div>`;
-
-// ---------------------------------------------------------------- season blurbs
-
-// Hand-written from the show. Anything countable is counted from the data. They come back as HTML: the people
-// in them link to their pages, and an episode they name links to that episode when the data has it.
-const epNamed = (D, title, text = title) => {
-  const e = D.episodes.find((x) => x.t === title);
-  return e ? `<a href="#/episode/${e.id}">${esc(text)}</a>` : esc(text);
-};
-const BLURB = {
-  1: (D, s) => `${cap(nw(s.episodes))} episodes, shot close to the British original. ${charA(D, 'Michael')} is meaner here, and a second season was not a sure thing.`,
-  2: (D) => `The show finds its voice. ${charA(D, 'Michael')} gets softer, ${charA(D, 'Jim')} and ${charA(D, 'Pam')} get complicated, and it ends at ${epNamed(D, 'Casino Night')}.`,
-  3: (D, s) => `${charA(D, 'Jim')} transfers to Stamford, and when the branches merge he comes back with ${charA(D, 'Karen')} and ${charA(D, 'Andy')}.${top(D, s) ? ' Highest average rating of any season.' : ''}`,
-  4: (D, s) => {
-    const eps = D.episodes.slice(s.first, s.last + 1);
-    let lead = 0;
-    while (eps[lead]?.hour) lead++;
-    return `Cut short by the 2007-08 writers’ strike, with ${nw(lead)} hour-long episodes up front. ${charA(D, 'Ryan')} runs corporate until he’s arrested in <a href="#/episode/${s.last}">the finale</a>, the same episode where ${charA(D, 'Toby')} leaves for Costa Rica and ${charA(D, 'Holly')} arrives.`;
-  },
-  5: (D, s) => {
-    const sb = D.episodes[D.findings.superBowl];
-    const counts = D.seasons.map((x) => streamCount(D.episodes.slice(x.first, x.last + 1)));
-    const mine = counts[s.n - 1];
-    const longest = counts.every((c, i) => i === s.n - 1 || c < mine);
-    return `${longest ? `The longest season, ${mine} episodes the way streaming counts them. ` : ''}${charA(D, 'Michael')} falls for ${charA(D, 'Holly')}, ${sb.s === s.n ? `<a href="#/episode/${sb.id}">a Super Bowl episode</a> pulls ${sb.v.toFixed(1)} million viewers, ` : ''}and he quits to start a rival paper company.`;
-  },
-  6: (D) => `${charA(D, 'Jim')} and ${charA(D, 'Pam')} get married at ${epNamed(D, 'Niagara: Part 1', 'Niagara Falls')} and have a baby, and Jim becomes co-manager. Sabre buys Dunder Mifflin.`,
-  7: (D) => `${charA(D, 'Michael')}’s last season. ${charA(D, 'Holly')} comes back, he proposes, and he leaves for Colorado in “${epNamed(D, 'Goodbye, Michael')}”.`,
-  8: (D, s) => `${charA(D, 'Andy')} is manager, ${D.char.Robert ? fullA(D.char.Robert) : 'Robert California'} is CEO, and part of the season moves to Tallahassee.${bottom(D, s) ? ' Lowest-rated season.' : ''}`,
-  9: (D, s) => `The documentary airs. ${charA(D, 'Andy')} sails away, ${charA(D, 'Jim')} splits his time between Scranton and Philadelphia, and <a href="#/episode/${s.last}">the finale</a> brings back almost everyone.`,
-};
-const top = (D, s) => D.seasons.every((x) => x === s || x.avgRating < s.avgRating);
-const bottom = (D, s) => D.seasons.every((x) => x === s || x.avgRating > s.avgRating);
 
 // ---------------------------------------------------------------- episode rows (people.js uses these too)
 
@@ -167,17 +133,10 @@ export function home(D) {
   const F = D.findings;
   const E = D.episodes;
   const { best: tops } = extremes(E);
-  const mich = D.char.Michael;
   const S = D.seasons;
 
   const mGap = F.michaelRating.meanA - F.michaelRating.meanB;
   const hGap = F.hour.meanA - F.hour.meanB;
-  const hmGap = F.hourMichael ? F.hourMichael.meanA - F.hourMichael.meanB : null;
-  const tw = F.twssBy[0];
-  // The Andy split isn't stored as a season, so find the season that gives the early group its size.
-  const andyEps = D.codes?.Andy ? E.filter((e) => e.c[D.codes.Andy]) : [];
-  const andyCut = S.map((s) => s.n).find((n) => andyEps.filter((e) => e.s <= n).length === F.andy.early.n);
-  const andySplit = andyCut ? `Split it after season ${andyCut}` : 'Split it into early and late seasons';
 
   return {
     title: '',
@@ -188,7 +147,6 @@ export function home(D) {
           <div>
             <p class="eyebrow">A fan analysis · ${yearSpan(S[0].year, S[S.length - 1].endYear)}</p>
             <h1>The Office, <em>by the numbers.</em></h1>
-            <p class="lede">I counted who said what in all ${nw(S.length)} seasons, who wrote and directed each episode, and how people rated it.</p>
             <div class="hero-actions">
               <a class="btn" href="#/seasons">Pick a season ${arrow}</a>
               <a class="btn ghost" href="#/characters">Pick a character</a>
@@ -204,8 +162,8 @@ export function home(D) {
         </div>
         <div class="skyline-wrap rv">
           <div class="skyline-cap">
-            <span><b>Every episode, rated.</b> IMDb score in air order, with the bars starting at 6. <span style="color:var(--accent);font-weight:600">Blue</span> is the Michael era.</span>
-            <span>Top: ${join(tops.map(epA))}, ${tops.length === 2 ? 'both ' : tops.length > 2 ? 'all ' : ''}${tops[0].r.toFixed(1)} · <a class="pg-link" href="${PG.episodes.h}">${esc(PG.episodes.name)}</a></span>
+            <span><b>Every episode, rated</b> · <span style="color:var(--accent);font-weight:600">Blue</span>: Michael era</span>
+            <span>Top: ${join(tops.map(epA))} · ${tops[0].r.toFixed(1)} · <a class="pg-link" href="${PG.episodes.h}">${esc(PG.episodes.name)}</a></span>
           </div>
           <div id="sky"></div>
         </div>
@@ -214,13 +172,11 @@ export function home(D) {
 
     ${directory()}
 
-    ${thisWeek(D)}
-
     <section class="section">
       <div class="wrap">
         <div class="section-head rv">
-          <div><p class="eyebrow">Seasons</p><h2>Pick a season.</h2></div>
-          <a class="link-arrow" href="#/seasons">All ${nw(S.length)} side by side</a>
+          <div><h2>Seasons</h2></div>
+          <a class="link-arrow" href="#/seasons">All seasons</a>
         </div>
         ${seasonJump(D)}
         <div class="season-rail">
@@ -232,34 +188,30 @@ export function home(D) {
     <section class="section">
       <div class="wrap">
         <div class="section-head rv">
-          <div><p class="eyebrow">Findings</p><h2>Four things the data says.</h2></div>
-          <a class="link-arrow" href="#/findings">The full write-up</a>
+          <div><h2>Findings</h2></div>
+          <a class="link-arrow" href="#/findings">All findings</a>
         </div>
         <div class="grid g4 find-grid">
           <a class="card teaser rv" href="#/findings@michael">
             <span class="big">${mGap.toFixed(2)}</span>
-            <p>IMDb points lost after Michael leaves.<span class="tz-more"> The average goes from ${F.michaelRating.meanA.toFixed(2)} to ${F.michaelRating.meanB.toFixed(2)}, and viewers drop from ${fmt.m(F.michaelViewers.meanA)} to ${fmt.m(F.michaelViewers.meanB)}.</span></p>
+            <p>IMDb points lost after Michael leaves.</p>
             <span class="link-arrow">The Michael effect</span>
           </a>
           <a class="card teaser rv" style="--d:.06s" href="#/findings@twss">
             <span class="big">${F.twssCount}</span>
-            <p>Times someone says “that’s what she said” in the transcript.<span class="tz-more"> Episodes with one rate higher, until you notice ${esc(tw.k)} says ${tw.n} of them.</span></p>
+            <p>Times someone says “that’s what she said”.</p>
             <span class="link-arrow">That’s what she said</span>
           </a>
           <a class="card teaser rv" style="--d:.12s" href="#/findings@hour">
             <span class="big">${fmt.signed(hGap)}</span>
-            <p>How much higher hour-long episodes rate than regular ones.<span class="tz-more"> ${hGap > mGap ? `That’s a bigger gap than Michael leaving (${mGap.toFixed(2)})` : `Michael leaving is still the bigger gap (${mGap.toFixed(2)})`}.${hmGap != null ? ` Counting only episodes up to “${esc(E[F.goodbye].t)}”, ${hmGap > 0 ? `the hour-longs are still ${fmt.signed(hmGap)} ahead` : `the gap is ${fmt.num(hmGap)}`}.` : ''}</span></p>
+            <p>How much higher hour-long episodes rate than regular ones.</p>
             <span class="link-arrow">Hour-long episodes</span>
           </a>
           <a class="card teaser rv" style="--d:.18s" href="#/findings@andy">
             <span class="big">${fmt.num(F.andy.all.r)}</span>
-            <p>Correlation between how much Andy talks in an episode and its rating.<span class="tz-more"> ${andySplit} and it shrinks to ${fmt.num(F.andy.early.r)} and ${fmt.num(F.andy.late.r)}. It’s mostly the era, not Andy.</span></p>
+            <p>Correlation between Andy’s lines and ratings.</p>
             <span class="link-arrow">The Andy problem</span>
           </a>
-        </div>
-        <div class="grid g-7-5 mt2 home-nugget-row">
-          ${nugget(D)}
-          <div class="sticky-note rv home-note" style="--d:.1s">${charA(D, mich.key)} has <b>${fmt.int(mich.lines)}</b> lines in ${mich.episodes} episodes.<br>${charA(D, D.byLines[1].key)}, next on the list, has ${fmt.int(D.byLines[1].lines)}.</div>
         </div>
       </div>
     </section>
@@ -267,8 +219,8 @@ export function home(D) {
     <section class="section">
       <div class="wrap">
         <div class="section-head rv">
-          <div><p class="eyebrow">Characters</p><h2>Or pick a person.</h2></div>
-          <a class="link-arrow" href="#/characters">Compare everyone</a>
+          <div><h2>Characters</h2></div>
+          <a class="link-arrow" href="#/characters">All characters</a>
         </div>
         <div class="badge-rail">${badges(D, (D.byLines || D.characters).slice(0, 12))}</div>
       </div>
@@ -277,118 +229,19 @@ export function home(D) {
   };
 }
 
-// The famous-lines nugget: what the script actually has.
-function nugget(D) {
-  const Q = D.quotes || [];
-  const bb = Q.find((q) => q.q.startsWith('bears beets'));
-  const it = Q.find((q) => q.q.startsWith('identity theft'));
-  const mug = Q.find((q) => q.q === 'worlds best boss');
-  const ph = (label) => D.phrases.find((p) => p.label === label)?.speakers[0];
-  const beets = ph('beet or beets'), cornell = ph('Cornell'), wuphf = ph('WUPHF');
-  const facts = [
-    beets && `${charA(D, beets.k)} says “<a href="${esc(searchHref('beet'))}">beet</a>” or “beets” ${fmt.times(beets.n)}.`,
-    cornell && `${charA(D, cornell.k)} brings up <a href="${esc(searchHref('Cornell'))}">Cornell</a> ${fmt.times(cornell.n)}.`,
-    wuphf && `${charA(D, wuphf.k)} says “<a href="${esc(searchHref('WUPHF'))}">WUPHF</a>” ${fmt.times(wuphf.n)}, which is ${wuphf.n} more than anyone asked for.`,
-  ].filter(Boolean).join(' ');
-  let lead = '';
-  if (bb && it && bb.n === 1 && it.n === 1 && bb.ep === it.ep && bb.ep != null) {
-    const ep = D.episodes[bb.ep];
-    // Both lines sit in the transcript's opening rows of Product Recall (rows 5 and 8), the scene where Jim dresses as Dwight.
-    const ql = (q) => `“<a href="${esc(searchHref(q.q))}">${esc(q.label)}</a>”`;
-    lead = `<p><strong>Two of the most quoted lines in the show are each said exactly once, in the same scene.</strong> ${ql(bb)} and ${ql(it)} both come from the opening scene of ${epA(ep)}: ${charA(D, bb.who)} dressed as Dwight, and ${charA(D, it.who)} not enjoying it.</p>`;
-  } else if (bb && bb.ep != null) {
-    lead = `<p><strong>“Bears. Beets. Battlestar Galactica.”</strong> is said ${fmt.times(bb.n)}, by ${charA(D, bb.who)}, in ${epA(D.episodes[bb.ep])}.</p>`;
-  }
-  const mugLine = mug && mug.n === 0 ? ' Nobody ever says “World’s best boss” out loud. It’s only on the mug.' : '';
-  if (!lead && !facts) return '';
-  return `<div class="prose rv home-nugget">${lead}<p>${facts}${mugLine} <a href="${PG.dialogue.h}">Search every line yourself.</a></p></div>`;
-}
-
-// ---------------------------------------------------------------- home: this week in Office history
-
-function thisWeek(D, now = new Date()) {
-  const DAY = 864e5;
-  const y0 = now.getFullYear();
-  const t0 = Date.UTC(y0, now.getMonth(), now.getDate());
-  // The nearest anniversary of each air date: last year's, this year's or next year's.
-  const all = D.episodes.map((e) => {
-    const [y, m, d] = e.date.split('-').map(Number);
-    let best = null;
-    for (const yy of [y0 - 1, y0, y0 + 1]) {
-      const off = Math.round((Date.UTC(yy, m - 1, d) - t0) / DAY);
-      if (!best || Math.abs(off) < Math.abs(best.off)) best = { e, off, years: yy - y };
-    }
-    return best;
-  });
-  const near = all.filter((x) => Math.abs(x.off) <= 3).sort((a, b) => Math.abs(a.off) - Math.abs(b.off) || a.off - b.off || a.e.id - b.e.id);
-  const day = (off) => (off === 0 ? 'Today' : off === -1 ? 'Yesterday' : off === 1 ? 'Tomorrow' : off < 0 ? `${-off} days ago` : `In ${off} days`);
-  const md0 = (e) => new Date(`${e.date}T12:00:00`).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
-  const ago = ({ e, off, years }) => (off === 0 ? `${years} years ago today` : off < 0 ? `${years} years ago`
-    : off === 1 ? `${years} years tomorrow` : off <= 3 ? `${years} years in ${off} days` : `${years} years on ${md0(e)}`);
-  const card = (x, i) => `<a class="tw-card rv" style="--d:${(i * 0.04).toFixed(2)}s" href="#/episode/${x.e.id}">
-      <span class="tw-when${x.off === 0 ? ' now' : ''}">${day(x.off)}</span>
-      <span class="tw-t">${esc(x.e.t)}</span>
-      <span class="tw-m">${epCode(x.e)} · ${fmt.date(x.e.date)}</span>
-      <span class="tw-y">${ago(x)}</span>
-      <span class="tw-n"><span class="rating">${x.e.r.toFixed(1)}</span><span>${fmt.m(x.e.v)} viewers</span></span>
-    </a>`;
-
-  const md = (now.getMonth() + 1) * 100 + now.getDate();
-  const month = (e) => +e.date.slice(5, 7);
-  // The data flags holiday episodes; the month says which holiday.
-  const themes = [
-    { on: md >= 1025 && md <= 1031, eps: D.episodes.filter((e) => e.holiday && month(e) === 10), head: (n) => `${md === 1031 ? 'It’s Halloween' : 'It’s Halloween week'}. All ${nw(n)} Halloween episodes, best first.` },
-    { on: md >= 1201 && md <= 1225, eps: D.episodes.filter((e) => e.holiday && month(e) === 12), head: (n) => `It’s December. All ${nw(n)} Christmas episodes, best first.` },
-  ];
-  const theme = themes.find((t) => t.on && t.eps.length);
-  let themeHtml = '';
-  if (theme) {
-    const list = [...theme.eps].sort((a, b) => b.r - a.r || a.id - b.id);
-    themeHtml = `<div class="sticky-note tw-theme rv"><p>${theme.head(list.length)}</p><ol>${list.map((e) => `<li><a href="#/episode/${e.id}">${esc(e.t)}</a><span>${e.date.slice(0, 4)} · ${e.r.toFixed(1)}</span></li>`).join('')}</ol></div>`;
-  } else if (md >= 125 && md <= 208) {
-    const sb = D.episodes[D.findings.superBowl];
-    const avgV = D.episodes.reduce((s, e) => s + e.v, 0) / D.episodes.length;
-    const most = D.episodes.every((e) => e === sb || e.v < sb.v);
-    themeHtml = `<div class="sticky-note tw-theme rv"><p>Super Bowl season. ${epA(sb)} aired right after the game on ${fmt.date(sb.date)}, and drew ${fmt.m(sb.v)} viewers${most ? ', the most of any episode' : ''}, about ${(sb.v / avgV).toFixed(1)} times the show’s average.</p></div>`;
-  }
-
-  const today = now.toLocaleDateString('en-CA', { month: 'long', day: 'numeric' });
-  let body, h2, sub;
-  if (near.length) {
-    body = `<div class="tw-rail">${near.map(card).join('')}</div>`;
-    h2 = 'Aired this week.';
-    sub = `Within three days of ${esc(today)}, any year.`;
-  } else {
-    // A quiet week, which is 127 days a year. Point at the next anniversary instead.
-    const next = all.filter((x) => x.off > 0).sort((a, b) => a.off - b.off || a.e.id - b.e.id)[0];
-    body = `<div class="tw-rail">${card(next, 0)}</div>`;
-    h2 = 'Next up.';
-    sub = `Nothing first aired within three days of ${esc(today)}, in any year. This is the next anniversary.`;
-  }
-  return `<section class="section tw">
-    <div class="wrap">
-      <div class="section-head rv">
-        <div><p class="eyebrow">This week in Office history</p><h2>${h2}</h2></div>
-        <p class="small muted tw-sub">${sub}</p>
-      </div>
-      <div class="tw-grid${themeHtml ? ' has-theme' : ''}">${body}${themeHtml}</div>
-    </div>
-  </section>`;
-}
-
 // ---------------------------------------------------------------- home: the whole site
 
-// Every top-level page, in the nav's groups and order, with the one line sitemap.js gives each.
+// Every top-level page, in the nav's groups and order.
 function directory() {
   return `<section class="section dir">
     <div class="wrap">
       <div class="section-head rv">
-        <div><p class="eyebrow">The whole site</p><h2>Where everything is.</h2></div>
+        <div><h2>All pages</h2></div>
       </div>
       <div class="dir-grid">${GROUPS.map((g, i) => `
         <div class="dir-g rv" style="--d:${(i * 0.06).toFixed(2)}s">
           <h3 class="dir-h">${esc(g.name)}</h3>
-          ${g.pages.map((p) => `<a class="dir-row" href="${p.h}"><span class="dir-n">${esc(p.name)}</span><span class="dir-s">${esc(p.sub)}</span></a>`).join('')}
+          ${g.pages.map((p) => `<a class="dir-row" href="${p.h}"><span class="dir-n">${esc(p.name)}</span></a>`).join('')}
         </div>`).join('')}
       </div>
     </div>
@@ -411,47 +264,17 @@ function seasonCard(s, D, i) {
 
 export function seasons(D) {
   const S = D.seasons;
-  const E = D.episodes;
-  const byAvg = [...S].sort((a, b) => b.avgRating - a.avgRating);
-  const bestS = byAvg[0], worstS = byAvg[byAvg.length - 1];
-  const byView = [...S].sort((a, b) => b.avgViewers - a.avgViewers);
-  const sb = E[D.findings.superBowl];
-  const sbS = S[sb.s - 1];
-  const without = (sbS.avgViewers * sbS.episodes - sb.v) / (sbS.episodes - 1);
-  const rankWithout = 1 + S.filter((s) => s !== sbS && s.avgViewers > without).length;
-  const viewLine = byView[0] === sbS && rankWithout > 1
-    ? `${seaA(sbS.n, `Season ${sbS.n}`)} drew the most viewers, but without ${epA(sb)}, which aired after the Super Bowl, it would rank ${fmt.ordinal(rankWithout)}.`
-    : `${seaA(byView[0].n, `Season ${byView[0].n}`)} drew the most viewers.`;
-
-  // Spread: how far apart the best and worst episodes of each season are.
-  const bySd = [...S].sort((a, b) => b.sd - a.sd);
-  const wide = bySd[0];
-  const tight = [...S].sort((a, b) => a.sd - b.sd).slice(0, 3).sort((a, b) => a.n - b.n);
-  const wideEx = extremes(E.slice(wide.first, wide.last + 1));
-  const medBest = [...S].sort((a, b) => b.median - a.median)[0];
-  const tLo = Math.min(...tight.map((s) => s.sd)), tHi = Math.max(...tight.map((s) => s.sd));
-
   // Share of each season's lines: the top five by lines, then everyone else, so every bar adds up to 100.
   const top5 = (D.byLines || D.characters).slice(0, 5).map((c) => c.key);
   const rest = S.map((_, i) => Math.max(0, 100 - top5.reduce((a, k) => a + D.char[k].perSeasonShare[i], 0)));
   const shareSeries = [...top5.map((k) => ({ name: k, color: color(k), values: D.char[k].perSeasonShare })), { name: 'Everyone else', color: 'var(--other)', values: rest }];
-  const lastM = E[D.findings.goodbye].s; // Michael's last season
-  let shareNote = '';
-  if (lastM < S.length) {
-    const deltas = shareSeries.filter((x) => x.name !== 'Michael').map((x) => ({ name: x.name, d: x.values[lastM] - x.values[lastM - 1] })).sort((a, b) => b.d - a.d);
-    const mDrop = D.char.Michael.perSeasonShare[lastM - 1] - D.char.Michael.perSeasonShare[lastM];
-    const nm = (x) => (x.name === 'Everyone else' ? 'everyone else' : charA(D, x.name));
-    shareNote = `From ${seaA(lastM)} to ${seaA(lastM + 1, String(lastM + 1))}, ${charA(D, 'Michael')}’s share drops by ${mDrop.toFixed(0)} points, and most of it goes to ${nm(deltas[0])} (+${deltas[0].d.toFixed(1)}) and ${nm(deltas[1])} (+${deltas[1].d.toFixed(1)}).`;
-  }
   const pctTxt = (v) => (v > 0 && v < 1 ? '<1%' : `${v.toFixed(0)}%`);
 
   return {
     title: 'Seasons',
     html: `
     <section class="wrap page-head">
-      <p class="eyebrow">Seasons</p>
-      <h1>${cap(nw(S.length))} seasons, <em>side by side.</em></h1>
-      <p class="lede">${seaA(bestS.n, `Season ${bestS.n}`)} has the best average rating, ${bestS.avgRating.toFixed(2)}, and ${seaA(worstS.n)} the worst, ${worstS.avgRating.toFixed(2)}. ${viewLine}</p>
+      <h1>Seasons</h1>
     </section>
     <section class="wrap">
       ${seasonJump(D)}
@@ -460,21 +283,18 @@ export function seasons(D) {
     <section class="section wrap">
       <div class="card rv">
         <div class="card-head">
-          <div><h3 class="card-title">Every episode, by season</h3><p class="card-sub">Each dot is an episode. The shaded band is the middle half of the season, and the dark tick is the median.</p></div>
+          <div><h3 class="card-title">Every episode, by season</h3></div>
           <a class="link-arrow small" href="${PG.episodes.h}">${esc(PG.episodes.name)}</a>
         </div>
         <div id="c-strip"></div>
-        <p class="small muted mt sp-note">${seaA(wide.n, `Season ${wide.n}`)} is the most spread out (SD ${wide.sd.toFixed(2)}), from ${join(wideEx.worst.map(epA))} at ${wideEx.worst[0].r.toFixed(1)} to ${join(wideEx.best.map(epA))} at ${wideEx.best[0].r.toFixed(1)}. Seasons ${join(tight.map((s) => seaA(s.n, String(s.n))))} are the tightest, ${tLo.toFixed(2)} to ${tHi.toFixed(2)}. ${seaA(medBest.n, `Season ${medBest.n}`)} has the best median, ${medBest.median.toFixed(1)}.</p>
       </div>
       <div class="grid g2 mt">
         <div class="card rv">
           <h3 class="card-title">Average US viewers, millions</h3>
-          <p class="card-sub">Live viewers on first airing.</p>
           <div id="c-viewers"></div>
         </div>
         <div class="card rv" style="--d:.06s">
           <h3 class="card-title">Share of each season’s dialogue</h3>
-          ${shareNote ? `<p class="card-sub">${shareNote}</p>` : ''}
           <div class="legend">${shareSeries.map((x) => `<span><i class="sq" style="background:${x.color}"></i>${charA(D, x.name)}</span>`).join('')}</div>
           <div id="c-share"></div>
         </div>
@@ -515,31 +335,11 @@ export function season(D, n) {
   const linkTo = (e, text) => `<a href="#/episode/${e.id}">${esc(text)}</a>`;
   const epNote = nHour
     ? `<a href="#/findings@hour">${nHour === 1 ? 'One hour-long' : `${cap(nw(nHour))} hour-longs`}</a>, so ${stream} on streaming`
-    : pairs.length ? `${join(pairs.map((t) => linkTo(eps.find((e) => e.approx && partBase(e) === t), t)))} each aired as one hour but count as two` : 'All half-hour';
+    : pairs.length ? `${join(pairs.map((t) => linkTo(eps.find((e) => e.approx && partBase(e) === t), t)))} aired as one hour` : 'All half-hour';
   const twEps = eps.filter((e) => e.twss);
-  const twWiki = eps.filter((e) => e.twssWiki && !e.twss);
-  const twNote = (!s.twss ? 'Not once in the transcript'
-    : twEps.length === 1 ? `${s.twss === 1 ? 'Once' : 'All of them'}, in ${linkTo(twEps[0], twEps[0].t)}`
-    : `Times in the transcript, across ${twEps.length} episodes`)
-    + (twWiki.length ? `. The fan wiki lists ${twWiki.length === 1 ? 'one more episode' : `${nw(twWiki.length)} more episodes`}, flagged with a dashed outline` : '');
+  const twNote = !s.twss ? '' : twEps.length === 1 ? `In ${linkTo(twEps[0], twEps[0].t)}` : `Across ${twEps.length} episodes`;
   // Niagara and The Delivery carry one viewer figure for the whole hour, on both halves.
   const peak = viewMax.approx ? `${linkTo(viewMax, partBase(viewMax))}, ${fmt.m(viewMax.v)} for the hour` : `${linkTo(viewMax, viewMax.t)}, ${fmt.m(viewMax.v)}`;
-
-  // First lines from anyone with a real part (150+ lines) who starts talking this season.
-  const fresh = n > 1 ? D.characters.filter((c) => E[c.first].s === n && c.lines > 150) : [];
-  const freshBy = {};
-  fresh.forEach((c) => (freshBy[c.first] ??= []).push(c));
-  const freshText = Object.entries(freshBy).sort((a, b) => a[0] - b[0]).map(([id, cs]) => `${join(cs.map(fullA))} in ${epA(E[id])}`);
-
-  const dirs = {};
-  eps.forEach((e) => e.dir.forEach((d) => (dirs[d] = (dirs[d] || 0) + 1)));
-  const dMax = Math.max(...Object.values(dirs));
-  const topDirs = Object.keys(dirs).filter((d) => dirs[d] === dMax);
-  const dirText = dMax === 1
-    ? `${cap(nw(Object.keys(dirs).length))} directors, one episode each.`
-    : topDirs.length === 1
-      ? `${personA(D, topDirs[0])} directed the most episodes this season, ${nw(dMax)}.`
-      : `${join(topDirs.map((d) => personA(D, d)))} each directed ${nw(dMax)}, the most this season.`;
 
   const bw = (label, list) => `<div class="bw"><span class="chip">${label} · ${list[0].r.toFixed(1)}</span><span>${join(list.map(epA))}${list.length > 1 ? `, tied` : ''}</span></div>`;
 
@@ -556,7 +356,6 @@ export function season(D, n) {
         <div>
           <p class="eyebrow">${yearSpan(s.year, s.endYear)}</p>
           <h1 style="font-size:clamp(40px,6vw,72px)">Season ${n}</h1>
-          <p class="lede">${BLURB[n](D, s)}</p>
         </div>
       </div>
     </section>
@@ -566,14 +365,14 @@ export function season(D, n) {
         <div class="stat"><div class="stat-label">Average IMDb</div><div class="stat-value">${count(s.avgRating, 2)}</div><div class="stat-note ${s.avgRating >= showAvg ? 'delta-up' : 'delta-down'}">${fmt.signed(s.avgRating - showAvg)} vs the show</div></div>
         <div class="stat"><div class="stat-label">Average viewers</div><div class="stat-value">${count(s.avgViewers, 1)}<small>M</small></div><div class="stat-note">Peak: ${peak}</div></div>
         <div class="stat"><div class="stat-label">Lines spoken</div><div class="stat-value">${count(s.lines)}</div><div class="stat-note">${fmt.int(s.lines / s.episodes)} per episode</div></div>
-        <div class="stat"><div class="stat-label">${s.twss ? '<a href="#/findings@twss">That’s what she said</a>' : 'That’s what she said'}</div><div class="stat-value">${small(s.twss)}</div><div class="stat-note">${twNote}</div></div>
+        <div class="stat"><div class="stat-label">${s.twss ? '<a href="#/findings@twss">That’s what she said</a>' : 'That’s what she said'}</div><div class="stat-value">${small(s.twss)}</div>${twNote ? `<div class="stat-note">${twNote}</div>` : ''}</div>
       </div>
     </section>
     <section class="section wrap">
       <div class="card rv">
         <div class="card-head">
-          <div><h3 class="card-title">Every episode in season ${n}</h3><p class="card-sub">IMDb ratings, numbered the way streaming does it.</p></div>
-          <a class="link-arrow small" href="${PG.episodes.h}@s=${n}">Season ${n}, ranked</a>
+          <div><h3 class="card-title">Every episode in season ${n}</h3></div>
+          <a class="link-arrow small" href="${PG.episodes.h}@s=${n}">Ranked</a>
         </div>
         <div class="bw-list">${bw('Best', best)}${bw('Worst', worst)}</div>
         <div id="lolli"></div>
@@ -581,21 +380,17 @@ export function season(D, n) {
       <div class="grid g-7-5 mt">
         <div class="card rv">
           <h3 class="card-title">Who talked</h3>
-          <p class="card-sub">Share of the season’s ${fmt.int(s.lines)} lines.</p>
           ${hbars(s.speakers.map((x) => ({ label: x.k, v: (x.n / s.lines) * 100, color: color(x.k), dot: color(x.k), k: x.k })), { fmtv: (v) => fmt.pct(v), href: (r) => (D.char[r.k] ? `#/character/${slug(r.k)}` : null) })}
         </div>
         <div class="card rv" style="--d:.06s">
           <h3 class="card-title">Words of the season</h3>
-          <p class="card-sub">Said far more this season than in the other ${nw(D.seasons.length - 1)}. Bigger is more unusual, and the small number is the count.</p>
           ${wordLinks(s.signature, 12)}
-          ${freshText.length ? `<p class="small muted mt">First lines from ${join(freshText)}.</p>` : ''}
-          <p class="small muted">${dirText}</p>
         </div>
       </div>
     </section>
     <section class="wrap">
-      <div class="section-head rv"><div><p class="eyebrow">Episodes</p><h2>All ${s.episodes}.</h2></div>
-        <div class="legend seq-legend" style="margin:0">${stripLegend(D, eps, 'Each strip shows who talked most.')}</div>
+      <div class="section-head rv"><div><h2>Episodes</h2></div>
+        <div class="legend seq-legend" style="margin:0">${stripLegend(D, eps, 'Who talked:')}</div>
       </div>
       <div class="ep-list rv">${eps.map((e) => epRow(e, D)).join('')}</div>
       <div class="pager">
@@ -607,7 +402,7 @@ export function season(D, n) {
   };
 }
 
-// ---------------------------------------------------------------- every episode, ranked
+// ---------------------------------------------------------------- every episode
 
 const METRICS = {
   r: { label: 'IMDb', get: (e) => e.r, word: 'IMDb rating' },
@@ -672,21 +467,6 @@ export function episodes(D) {
   };
   const who = () => (RK.who ? D.charSlug[RK.who] : null);
 
-  const { best: tops, worst: lows } = extremes(E);
-  const asc = [...E].sort((a, b) => a.r - b.r);
-  const cutR = asc[19].r;
-  const lowSet = E.filter((e) => tenths(e.r) <= tenths(cutR));
-  const lowAfter = lowSet.filter((e) => e.id > G).length;
-  const mLow = E.filter((e) => e.id <= G).sort((a, b) => a.r - b.r);
-  const under = E.filter((e) => tenths(e.r) < tenths(mLow[1].r));
-  const onlyM = under.filter((e) => e.id <= G);
-  const byVs = [...E].sort((a, b) => vs(b) - vs(a));
-  const vsTop = byVs[0], vsLow = byVs[byVs.length - 1];
-
-  const lede = `${join(tops.map(epA))} ${tops.length > 1 ? 'tie at the top' : 'is on top'} with ${tops[0].r.toFixed(1)}, and ${lows.length === 1 ? `${epA(lows[0])} is alone at the bottom` : `${join(lows.map(epA))} share the bottom`} with ${lows[0].r.toFixed(1)}. Of the ${lowSet.length} episodes rated ${cutR.toFixed(1)} or lower, ${lowAfter} aired after ${epA(E[G])}.`;
-  // The Banker is the season 6 clip show; that part is from the show, not the data.
-  const lede2 = onlyM.length === 1 ? `Below ${mLow[1].r.toFixed(1)}, ${epA(onlyM[0])} is the only episode from Michael’s run${onlyM[0].t === 'The Banker' ? ', and it’s a clip show' : ''}.` : '';
-
   const toggle = (id, opts, cur) => `<div class="toggle" id="${id}" role="group">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${v === cur ? 'on' : ''}" aria-pressed="${v === cur}">${esc(l)}</button>`).join('')}</div>`;
 
   const chipFor = (e, k) => {
@@ -734,7 +514,7 @@ export function episodes(D) {
     const picked = [...RK.seasons].sort((a, b) => a - b);
     const sea = picked.length ? `${w ? ',' : ''} in season${picked.length > 1 ? 's' : ''} ${join(picked.map(String))}` : '';
     const era = RK.era === 'with' ? ', with Michael' : RK.era === 'after' ? ', after Michael' : '';
-    $('#rk-count').innerHTML = `${fmt.plural(rows.length, 'episode')}${w ? ` where ${charA(D, w.key)} speaks` : ''}${sea}${era}${RK.hour ? ', hour-long only' : ''}. Sorted by ${METRICS[RK.sort].word}, ${RK.desc ? 'highest' : 'lowest'} first. Ranks are out of all ${E.length}.`;
+    $('#rk-count').innerHTML = `${fmt.plural(rows.length, 'episode')}${w ? ` where ${charA(D, w.key)} speaks` : ''}${sea}${era}${RK.hour ? ', hour-long only' : ''}. `;
     // The same thing in one line, for the bar that stays under the header while the list scrolls.
     const pin = $('#rk-pin-t');
     // The sort first, then the filters, then the count: on a narrow phone the end of the line is what gets cut.
@@ -768,10 +548,7 @@ export function episodes(D) {
     html: `
     <section class="wrap page-head">
       <div class="crumbs">${pageA('seasons')}<span>/</span><span>${esc(PG.episodes.name)}</span></div>
-      <p class="eyebrow">All ${E.length}, ties and all</p>
-      <h1>Every episode, <em>ranked.</em></h1>
-      <p class="lede">${lede}</p>
-      <p class="small muted rk-sub">${lede2 ? `${lede2} ` : ''}Against its own season’s average, ${epA(vsTop)} is furthest above (${fmt.signed(vs(vsTop))}) and ${epA(vsLow)} furthest below (${fmt.signed(vs(vsLow))}).</p>
+      <h1>Episodes</h1>
     </section>
     <div class="rk-pin" id="rk-pin" hidden><div class="rk-pin-in"><div class="wrap">
       <button type="button" class="rk-pin-b" id="rk-pin-b"><span class="rk-pin-t" id="rk-pin-t"></span><span class="rk-pin-go">Change</span></button>
@@ -801,7 +578,7 @@ export function episodes(D) {
         </div>
       </div>
       <p class="small muted rk-count" id="rk-count" aria-live="polite"></p>
-      <div class="legend seq-legend rk-legend">${stripLegend(D, E, 'Each strip shows who talked most.')}${wikiOnly ? '<span><span class="flag wiki">TWSS</span>Dashed: only the fan wiki has it</span>' : ''}</div>
+      <div class="legend seq-legend rk-legend">${stripLegend(D, E, 'Who talked:')}${wikiOnly ? '<span><span class="flag wiki">TWSS</span>Fan wiki only</span>' : ''}</div>
       <div class="ep-list ranked" id="rk-list"></div>
     </section>`,
     after() {
@@ -912,7 +689,7 @@ const clipTile = (c, i) => `<li class="clip" style="--d:${(i * 0.07).toFixed(2)}
         <p class="clip-t">${esc(c.t)}</p>
         <a class="clip-out" href="https://www.youtube.com/watch?v=${c.id}" target="_blank" rel="noopener" aria-label="On YouTube: ${esc(c.t)}">On YouTube${CLIP_OUT}</a>
       </li>`;
-const CLIP_HEAD = '<h3 class="card-title">Clips</h3><p class="card-sub">From the show’s own YouTube channel.</p>';
+const CLIP_HEAD = '<h3 class="card-title">Clips</h3>';
 // How many clips each episode has, by episode id (0 to 187), counted from data/clips.json as it shipped. The list is
 // one file for every episode, so without this the page can't know before it lands how much room to hold. If the
 // two ever disagree, the block still fills in and redraw() keeps the reader's place.
@@ -1021,26 +798,17 @@ export function episode(D, id, lines) {
   const people = (list) => join(list.map((p) => personA(D, p)));
   const stop = (list) => (/\.$/.test(list[list.length - 1] || '') ? '' : '.');
   const total = e.lines;
-  // e.e is the ratings table's number, which counts an hour-long as one episode; e.se is the streaming number.
-  const orig = e.se !== String(e.e);
   const partner = e.approx ? E.find((x) => x.approx && x.id !== e.id && x.date === e.date) : null;
   const isPart2 = partner && partner.id < e.id;
-  const base = partBase(e);
-  const SHUF = 'In this episode’s fan transcript, two scenes trade lines for a stretch';
   const opening = !e.shuffled && !isPart2;
   const kw = (e.kw || []).slice(0, 5);
 
   // The longest two-person exchange only means something when the lines are in broadcast order.
   const run = !e.shuffled && e.run;
-  const clean = E.filter((x) => !x.shuffled);
-  const runRank = run ? rankOf(clean.filter((x) => x.run), e, (x) => x.run.n) : null;
   const scene = run ? (D.scenes || []).find((x) => x.ep === id && x.n === run.n) : null;
   // The pair's own panel on the couples page, addressed like the ribbons on character pages: a-b in the order D.couples has them.
   const couple = run && (D.couples || []).find((c) => [c.a, c.b].sort().join() === [run.a, run.b].sort().join());
   const coupleHref = couple ? `${PG.couples.h}@${slug(`${couple.a}-${couple.b}`)}` : '';
-  const runRankTxt = runRank && runRank.n <= 20
-    ? ` ${runRank.ties ? 'Tied for the' : 'The'} ${runRank.n === 1 ? '' : `${fmt.ordinal(runRank.n)} `}longest in the ${clean.length} episodes whose transcript is in order.`
-    : '';
 
   // Where it lands: against its season, and who it's tied with.
   const vsS = e.r - s.avgRating;
@@ -1049,7 +817,7 @@ export function episode(D, id, lines) {
     `${fmt.signed(vsS)} against the ${seaA(e.s)} average of ${s.avgRating.toFixed(2)}.`,
     tiedWith.length === 0 ? `The only episode rated ${e.r.toFixed(1)}.`
       : tiedWith.length <= 3 ? `Tied at ${e.r.toFixed(1)} with ${join(tiedWith.map(epA))}.`
-      : `Tied at ${e.r.toFixed(1)} with ${fmt.plural(tiedWith.length, 'other episode')}. <a href="${PG.episodes.h}">See the list</a>.`,
+      : `Tied at ${e.r.toFixed(1)} with ${fmt.plural(tiedWith.length, 'other episode')}.`,
   ];
   if (e.votes) {
     const rv = rankOf(E, e, (x) => x.votes || 0);
@@ -1058,19 +826,14 @@ export function episode(D, id, lines) {
   const shared = (list) => (list.filter((x) => x.v === e.v).length > 1 ? ', shared with its other half' : '');
   if (e.v === Math.max(...E.map((x) => x.v))) facts.push(`The most-watched episode of the whole show${shared(E)}.`);
   else if (e.v === Math.max(...sEps.map((x) => x.v))) facts.push(`The most-watched episode of season ${e.s}${shared(sEps)}.`);
-  // Two pages of this site are named after episodes. Those episodes point back at them.
-  if (e.t.endsWith('Dundies')) facts.push(`The transcript hands out its own: ${pageA('dundies')}.`);
-  if (e.t === PG.couples.name) facts.push(`A page here is named after this one: ${pageA('couples')}.`);
 
-  let lede = `Directed by ${people(e.dir)}${stop(e.dir)} Written by ${people(e.wri)}${stop(e.wri)}`;
-  if (e.hour) lede += ' An <a href="#/findings@hour">hour-long</a> episode.';
-  if (partner) lede += ` Part ${isPart2 ? 'two' : 'one'} of ${esc(base)}, which <a href="#/findings@hour">aired as one hour</a> with ${epA(partner)}.`;
+  const lede = `Directed by ${people(e.dir)}${stop(e.dir)} Written by ${people(e.wri)}${stop(e.wri)}`;
 
   // Everyone with a page who has lines here but isn't one of the six in the charts.
   const alsoHere = D.characters.filter((c) => e.c[c.code] > 0 && !e.top.some((t) => t.k === c.key)).sort((a, b) => e.c[b.code] - e.c[a.code]);
 
   // Episodes only the fan wiki flags have no count we can trust, so they show none.
-  const twssNote = e.twss ? `${cap(fmt.times(e.twss))} in the transcript` : e.twssWiki ? 'None in the transcript, though the fan wiki lists this episode' : 'Not this time';
+  const twssNote = !e.twss && e.twssWiki ? 'Fan wiki only' : '';
 
   const pg = (x, dir) => `<small>${dir} <b class="pg-code">${epCode(x)}</b></small><span>${esc(x.t)}</span>`;
 
@@ -1079,17 +842,17 @@ export function episode(D, id, lines) {
     html: `
     <section class="wrap page-head">
       <div class="crumbs">${pageA('seasons')}<span>/</span><a href="#/season/${e.s}">Season ${e.s}</a><span>/</span><span>Episode ${esc(e.se)}</span></div>
-      <p class="eyebrow ep-eyebrow"><span>${epCode(e)} · ${fmt.date(e.date)}</span>${orig ? `<span class="ep-orig">(E${e.e} if hour-longs count as one episode)</span>` : ''}</p>
+      <p class="eyebrow ep-eyebrow"><span>${epCode(e)} · ${fmt.date(e.date)}</span></p>
       <h1 style="font-size:clamp(40px,7vw,84px)">${esc(e.t)}</h1>
       <p class="lede">${lede}</p>
     </section>
     <section class="wrap">
       <div class="stats rv">
         <div class="stat"><div class="stat-label">IMDb rating</div><div class="stat-value">${count(e.r, 1)}</div><div class="stat-note"><a href="${PG.episodes.h}">${rShow.label} of ${E.length}</a> overall, ${rSeason.label} of ${sEps.length} in ${seaA(e.s)}${e.votes ? `. ${fmt.int(e.votes)} votes` : ''}</div></div>
-        <div class="stat"><div class="stat-label">US viewers</div><div class="stat-value">${count(e.v, 2)}<small>M</small></div><div class="stat-note ${e.v >= s.avgViewers ? 'delta-up' : 'delta-down'}">${fmt.signed(e.v - s.avgViewers)}M vs the season average${partner ? '. One figure for the whole hour' : ''}</div></div>
-        <div class="stat"><div class="stat-label">Lines</div><div class="stat-value">${count(e.lines)}</div><div class="stat-note">${e.approx ? 'Approximate, from a split transcript' : `${e.speakers} different speakers`}</div></div>
+        <div class="stat"><div class="stat-label">US viewers</div><div class="stat-value">${count(e.v, 2)}<small>M</small></div><div class="stat-note ${e.v >= s.avgViewers ? 'delta-up' : 'delta-down'}">${fmt.signed(e.v - s.avgViewers)}M vs the season average</div></div>
+        <div class="stat"><div class="stat-label">Lines</div><div class="stat-value">${count(e.lines)}</div><div class="stat-note">${e.approx ? 'Approximate' : `${e.speakers} speakers`}</div></div>
         <div class="stat"><div class="stat-label">Words</div><div class="stat-value">${count(e.words)}</div><div class="stat-note">${(e.words / Math.max(1, e.lines)).toFixed(1)} per line</div></div>
-        <div class="stat"><div class="stat-label">${e.twss ? '<a href="#/findings@twss">That’s what she said</a>' : 'That’s what she said'}</div><div class="stat-value">${small(e.twss || 0)}</div><div class="stat-note">${twssNote}</div></div>
+        <div class="stat"><div class="stat-label">${e.twss ? '<a href="#/findings@twss">That’s what she said</a>' : 'That’s what she said'}</div><div class="stat-value">${small(e.twss || 0)}</div>${twssNote ? `<div class="stat-note">${twssNote}</div>` : ''}</div>
       </div>
     </section>
     ${clipsSection(e)}
@@ -1098,45 +861,40 @@ export function episode(D, id, lines) {
         <div class="ep-col">
           <div class="card rv ep-o2">
             <h3 class="card-title">${e.shuffled ? 'Who talks, and how much' : 'Who talks when'}</h3>
-            <p class="card-sub">${e.shuffled ? `${SHUF}, so the ticks show how much each person talks, not exactly when.` : 'Each tick is one line.'}</p>
             <div id="barcode"></div>
           </div>
           <div class="card rv ep-o4">
             <h3 class="card-title">${opening ? 'Opening lines' : 'A few lines from this episode'}</h3>
-            <p class="card-sub">${opening ? 'The first rows of the fan transcript.' : `Six lines from across ${e.shuffled ? 'the episode' : 'this half'}.`}</p>
-            <div class="script" id="cold"><p class="muted small">Pulling the script out of the filing cabinet…</p></div>
+            <div class="script" id="cold"><p class="muted small">Loading…</p></div>
             <div class="ep-more" id="cold-more" hidden><button type="button" class="pill">Keep reading</button><span class="small muted"></span></div>
           </div>
         </div>
         <div class="ep-col">
           <div class="card rv ep-o1" style="--d:.06s">
             <h3 class="card-title">This episode in ${nw(kw.length)} words</h3>
-            <p class="card-sub">Said far more here than anywhere else in the show, title words left out.</p>
             ${wordLinks(kw, 5)}
             <ul class="ep-facts">${facts.map((f) => `<li><span>${f}</span></li>`).join('')}</ul>
           </div>
           <div class="card rv ep-o3" style="--d:.06s">
             <h3 class="card-title">Share of the episode</h3>
-            <p class="card-sub">Of ${fmt.int(total)} lines${e.approx ? ', approximately' : ''}.</p>
             ${hbars(e.top.map((t) => ({ label: t.k, v: (t.n / total) * 100, color: color(t.k), dot: color(t.k), k: t.k })), { fmtv: (v) => fmt.pct(v), href: (r) => (D.char[r.k] ? `#/character/${slug(r.k)}` : null) })}
             ${alsoHere.length ? `<div class="ep-cast"><span class="ep-cast-h">Also talking</span>${alsoHere.map((c) => `<a class="chip" href="#/character/${slug(c.key)}">${esc(c.key)}<b>${e.c[c.code]}</b></a>`).join('')}</div>` : ''}
           </div>
           ${run ? `<div class="card rv ep-o5 ep-run" style="--d:.06s">
             <h3 class="card-title">Longest back-and-forth</h3>
             <p class="ep-run-who">${charA(D, run.a)} and ${charA(D, run.b)}, ${run.n} lines</p>
-            <p class="small muted ep-run-note">Nobody else gets a word in.${runRankTxt}${couple ? ` <a href="${coupleHref}">More on these two</a>.` : ''}</p>
+            ${couple ? `<p class="small muted ep-run-note"><a href="${coupleHref}">More on these two</a></p>` : ''}
             ${scene ? `<div class="script ep-run-lines">${scene.lines.slice(0, 4).map(([k, t]) => scriptLine([0, k, t])).join('')}</div>` : ''}
           </div>` : ''}
         </div>
       </div>
       <div class="card rv mt">
-        <h3 class="card-title">${seaA(e.s, `Season ${e.s}`)} for context</h3>
-        <p class="card-sub">This episode is the filled dot.</p>
+        <h3 class="card-title">${seaA(e.s, `Season ${e.s}`)}</h3>
         <div id="ctx"></div>
       </div>
       <div class="pager ep-pager">
         ${prev ? `<a href="#/episode/${prev.id}">${pg(prev, 'Previous')}</a>` : '<span style="flex:1"></span>'}
-        ${next ? `<a class="next" href="#/episode/${next.id}">${pg(next, 'Next')}</a>` : `<a class="next" href="${PG.episodes.h}"><small>That’s all of them</small><span>${esc(PG.episodes.name)}</span></a>`}
+        ${next ? `<a class="next" href="#/episode/${next.id}">${pg(next, 'Next')}</a>` : `<a class="next" href="${PG.episodes.h}"><small>Next</small><span>${esc(PG.episodes.name)}</span></a>`}
       </div>
     </section>`,
     after() {
