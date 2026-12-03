@@ -53,5 +53,6 @@ The transcript has its own problems, fixed or flagged in `scripts/build_data.py`
 - [schrute](https://github.com/bradlindblad/schrute), full transcripts
 - [TidyTuesday 2020-03-17](https://github.com/rfordatascience/tidytuesday/tree/master/data/2020/2020-03-17), IMDb vote counts
 - [Dunderpedia](https://theoffice.fandom.com/wiki/List_of_the_times_somebody_says_%22That%27s_what_she_said%22), "that's what she said" list
+- [Dunderpedia](https://theoffice.fandom.com/), the character headshots, which load from the wiki and aren't stored here
 
 A fan project. Not affiliated with NBC or Deedle-Dee Productions.
