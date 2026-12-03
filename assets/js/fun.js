@@ -9,8 +9,6 @@ import { PAGES, SPOTS } from './sitemap.js';
 
 const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 const nw = (n) => NUM[n] ?? fmt.int(n);
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const join = (a) => (a.length < 2 ? a[0] ?? '' : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`);
 const same = (a, b) => Math.abs(a - b) < 1e-9;
 const first = (k) => String(k).split(' ')[0];
 // The part after @ in the address. A stray % in a hand-typed or cut-off link can't be decoded, so use it raw.
@@ -168,100 +166,28 @@ function boardRows(D, a) {
 // The card wraps a quote in curly quotes, so quotes inside it become single ones.
 const inner = (t) => t.replace(/(^|[\s([])["“]/g, '$1‘').replace(/["”]/g, '’');
 
-function nextUp(rows) {
-  const rest = rows.filter((r) => r.rank > 1);
-  if (!rest.length) return [];
-  const rk = Math.min(...rest.map((r) => r.rank));
-  return rest.filter((r) => r.rank === rk);
-}
-const oneIn = (per, v) => nw(Math.round(per / v));
-
+const avgWords = (D) => `The whole show averages ${fmt.dec(D.totals.words / D.totals.lines, 1)}.`;
 const STAT = {
   'perfect-attendance': (D, a, rows, f) => {
     const n = D.episodes.length;
-    const w = rows[0];
-    let s = w.v === n ? 'That’s all of them.' : `Has lines in ${w.v} of ${n} episodes.`;
-    const g = nextUp(rows);
-    const code = g.length === 1 ? D.char[g[0].k]?.code : null;
-    const miss = code ? D.episodes.filter((e) => !(e.c[code] > 0)) : [];
-    if (miss.length === 1) s += ` ${charA(D, g[0].k)} misses only ${epA(D, miss[0].id)}.`;
-    const gb = D.findings?.goodbye;
-    const mc = D.char.Michael?.code;
-    if (gb != null && mc && D.episodes.slice(0, gb + 1).every((e) => e.c[mc] > 0)) {
-      s += ` Honourable mention: ${charA(D, 'Michael')}, in all ${gb + 1} episodes from ${epA(D, 0)} to ${epA(D, gb)}.`;
-    }
-    return { big: f(w.v), unit: 'episodes', words: s };
+    return { big: f(rows[0].v), unit: 'episodes', words: rows[0].v === n ? 'That’s all of them.' : `Has lines in ${rows[0].v} of ${n} episodes.` };
   },
-  // The episode is on the quote's source line, so the words only say which speech it is.
   'longest-speech': (D, a, rows, f) => ({
     big: f(rows[0].v), unit: 'words in one line', words: a.line && /coal walk/i.test(a.line.t) ? 'The coal walk speech.' : '',
   }),
-  'most-apologetic': (D, a, rows, f) => ({
-    big: f(rows[0].v), unit: 'sorries per 1,000 lines',
-    words: `About one line in ${oneIn(1000, rows[0].v)} has a “sorry” in it.`,
-  }),
-  'talked-about': (D, a, rows, f) => {
-    const c = D.char[rows[0].k];
-    const said = c ? `Other people say “${esc(first(c.key))}” ${fmt.int(c.mentioned)} times. ${esc(first(c.key))} says ${fmt.int(c.lines)} lines.` : '';
-    return { big: f(rows[0].v), unit: 'times named per line said', words: said };
-  },
-  'fewest-words': (D, a, rows, f) => ({
-    big: f(rows[0].v), unit: 'words per line',
-    words: `The whole show averages ${fmt.dec(D.totals.words / D.totals.lines, 1)}.`,
-  }),
-  'never-stops': (D, a, rows, f) => ({
-    big: f(rows[0].v), unit: 'words per line',
-    words: `The whole show averages ${fmt.dec(D.totals.words / D.totals.lines, 1)}.`,
-  }),
+  'most-apologetic': (D, a, rows, f) => ({ big: f(rows[0].v), unit: 'sorries per 1,000 lines' }),
+  'talked-about': (D, a, rows, f) => ({ big: f(rows[0].v), unit: 'times named per line said' }),
+  'fewest-words': (D, a, rows, f) => ({ big: f(rows[0].v), unit: 'words per line', words: avgWords(D) }),
+  'never-stops': (D, a, rows, f) => ({ big: f(rows[0].v), unit: 'words per line', words: avgWords(D) }),
   // The unit follows the award's own word, so the card never says "Point" over "mark".
-  exclamation: (D, a, rows, f) => ({
-    big: f(rows[0].v), unit: `of lines have an exclamation ${/point/i.test(a.award) ? 'point' : 'mark'}`,
-    words: `About one line in ${oneIn(100, rows[0].v)}.`,
-  }),
-  'most-questions': (D, a, rows, f) => {
-    const g = nextUp(rows);
-    const top = rows.filter((r) => r.rank === 1);
-    let s;
-    if (top.length > 1) s = `A tie between ${join(top.map((r) => charA(D, r.k)))}.`;
-    else if (g.length === 1) {
-      const d = fmt.dec(rows[0].v - g[0].v, 1);
-      s = `${charA(D, g[0].k)} is ${d === '0.1' ? 'a tenth of a point' : `${d} points`} behind.`;
-    } else s = '';
-    return { big: f(rows[0].v), unit: 'of lines end in a question mark', words: `About one in ${oneIn(100, rows[0].v)}. ${s}` };
-  },
-  'i-love-you': (D, a, rows, f) => {
-    const g = nextUp(rows);
-    let s = '';
-    if (g.length === 1) {
-      const x = rows[0].v / g[0].v;
-      s = same(x, 2) ? `Twice as many as ${charA(D, g[0].k)}.` : x >= 1.5 ? `${fmt.dec(x, 1)} times as many as ${charA(D, g[0].k)}.` : '';
-    }
-    return { big: f(rows[0].v), unit: 'lines with “I love you”', words: s };
-  },
-  'best-singer': (D, a, rows, f) => ({
-    big: f(rows[0].v), unit: 'lines marked as singing',
-    words: 'Self-nominated, but the stage directions agree.',
-  }),
-  'most-sighs': (D, a, rows, f) => {
-    const g = nextUp(rows);
-    const x = g.length === 1 ? rows[0].v / g[0].v : 0;
-    return {
-      big: f(rows[0].v), unit: 'lines with a sigh',
-      words: x >= 2 ? `About ${nw(Math.round(x))} times as many as ${charA(D, g[0].k)}.` : '',
-    };
-  },
-  scoff: (D, a, rows, f) => {
-    const g = nextUp(rows);
-    return { big: f(rows[0].v), unit: 'lines with a scoff', words: g.length ? `Nobody else has more than ${f(g[0].v)}.` : '' };
-  },
-  laughing: (D, a, rows, f) => ({
-    big: f(rows[0].v), unit: 'laughs per 1,000 lines',
-    words: `${esc(first(rows[0].k))} laughs on about one line in ${oneIn(1000, rows[0].v)}.`,
-  }),
-  'hold-please': (D, a, rows, f) => ({
-    big: f(rows[0].v), unit: 'phone lines per 1,000',
-    words: `About one line in ${oneIn(1000, rows[0].v)} is on the phone.`,
-  }),
+  exclamation: (D, a, rows, f) => ({ big: f(rows[0].v), unit: `of lines have an exclamation ${/point/i.test(a.award) ? 'point' : 'mark'}` }),
+  'most-questions': (D, a, rows, f) => ({ big: f(rows[0].v), unit: 'of lines end in a question mark' }),
+  'i-love-you': (D, a, rows, f) => ({ big: f(rows[0].v), unit: 'lines with “I love you”' }),
+  'best-singer': (D, a, rows, f) => ({ big: f(rows[0].v), unit: 'lines marked as singing' }),
+  'most-sighs': (D, a, rows, f) => ({ big: f(rows[0].v), unit: 'lines with a sigh' }),
+  scoff: (D, a, rows, f) => ({ big: f(rows[0].v), unit: 'lines with a scoff' }),
+  laughing: (D, a, rows, f) => ({ big: f(rows[0].v), unit: 'laughs per 1,000 lines' }),
+  'hold-please': (D, a, rows, f) => ({ big: f(rows[0].v), unit: 'phone lines per 1,000' }),
 };
 
 function dundieCard(D, a, i) {
@@ -287,7 +213,7 @@ function dundieCard(D, a, i) {
     <div class="dn-top">
       ${trophy()}
       <div class="dn-head">
-        <p class="dn-kicker">${stage ? 'Stage-direction Dundie*' : 'Data Dundie'} <span>No. ${i + 1}</span></p>
+        <p class="dn-kicker">${stage ? 'Stage-direction Dundie' : 'Data Dundie'} <span>No. ${i + 1}</span></p>
         <h3 class="dn-award">${esc(a.award)}</h3>
         <div class="dn-winner">
           ${avatar(D, k, 'dn-av')}
@@ -322,8 +248,6 @@ function dundieCard(D, a, i) {
 const REAL = [
   {
     title: /^the dundies$/i,
-    // Jan: "we're not paying for this." Michael, later: "There's no open bar because of Jan."
-    note: (D) => `${charA(D, 'Michael')}’s first ceremony on camera, at Chili’s. ${charA(D, 'Jan')} won’t pay for any of it, so there’s no open bar.`,
     awards: [
       { award: 'Busiest Beaver', k: 'Phyllis', say: [{ find: 'quietly goes about their job', before: 1, after: 1 }, { find: '"Busiest Beaver" award goes' }, { find: 'This says "Bushiest Beaver"' }] },
       { award: 'Hottest in the Office', k: 'Ryan', who: 'Ryan, the temp', say: [{ find: '"Hottest in the Office" award goes', before: 1, after: 1 }] },
@@ -335,13 +259,12 @@ const REAL = [
     ],
     // On Michael's tape of an earlier year, with Roy accepting. It isn't handed out on the night.
     foot: {
-      text: 'Longest Engagement isn’t handed out on the night. It’s on Michael’s tape of an earlier year, with Roy accepting for Pam.',
+      text: 'Longest Engagement, on tape',
       say: [{ find: 'see you next year' }, { find: 'it gets funnier', before: 1 }, { find: 'comes across as lazy' }],
     },
   },
   {
     title: /last dundies/i,
-    note: () => 'Deangelo co-hosts, the restaurant cuts the microphone, and everyone goes back to the office to finish.',
     awards: [
       { award: 'Extreme Repulsiveness', k: 'Toby', by: 'Deangelo', say: [{ find: 'accept the Extreme Repulsiveness Award', before: 2, after: 1 }, { find: 'I really disagree with this', after: 1 }] },
       { award: 'Best Dad', k: 'Jim', say: [{ find: 'Best Dad Dundie', before: 2 }, { find: 'think to mention me' }] },
@@ -396,8 +319,7 @@ function realShelf(D, cer, ci) {
       <h3 class="dr-title" ${ci % 2 ? mark : ''}><a href="#/episode/${e.id}">${esc(e.t)}</a></h3>
       <p class="dr-meta">${epCode(e)} · ${fmt.date(e.date)} · <span class="rating">${e.r.toFixed(1)}</span></p>
     </div>
-    <p class="card-sub">${cer.note(D)}</p>
-    <p class="dr-status small muted" data-c="${ci}">Rewinding Michael’s tapes…</p>
+    <p class="dr-status small muted" data-c="${ci}">Loading…</p>
     <ol class="dr-list">${cer.awards.map((x, i) => `<li class="dr-item" style="--d:${(i * 0.05).toFixed(2)}s">
       ${trophy(x.pose, 'dr-trophy')}
       <div class="dr-body">
@@ -496,21 +418,13 @@ function wallLayout(wall) {
 
 export function dundies(D, lines) {
   const list = (D.dundies || []).filter((a) => a.board?.length);
-  const winners = list.map((a) => a.k || a.board[0].k).filter((k) => D.char[k]);
-  const small = winners.length ? winners.reduce((x, y) => (D.char[y].lines < D.char[x].lines ? y : x)) : null;
-  const ph = (D.phrases || []).find((p) => /dundie/i.test(p.label));
-  const realEps = REAL.map((c) => D.episodes.find((x) => c.title.test(x.t))).filter(Boolean);
-  const inTwo = ph ? (ph.topEp || []).filter((t) => realEps.some((e) => e.id === t.id)).reduce((s, t) => s + t.n, 0) : 0;
-  const hasStage = list.some((a) => STAGE[a.id]);
 
   return {
     title: PG.dundies.name,
     html: `
     <section class="wrap page-head dn-hero">
       <div>
-        <p class="eyebrow">${esc(PG.dundies.name)}</p>
-        <h1>The Dundies, <em>by transcript.</em></h1>
-        <p class="lede">Michael hands out Dundies every year, whether anyone wants one or not. I went through all ${fmt.int(D.totals.lines)} lines of the fan transcript and gave out ${nw(list.length)} more.</p>
+        <h1>${esc(PG.dundies.name)}</h1>
       </div>
       <div class="dn-hero-art" aria-hidden="true">${trophy('suit', 'dn-trophy dn-trophy-xl')}</div>
       <nav class="dn-index" aria-label="The Data Dundies, by number">
@@ -523,19 +437,14 @@ export function dundies(D, lines) {
 
     <section class="section wrap" id="data-dundies" data-sec="Data Dundies">
       <div class="section-head"><div>
-        <p class="eyebrow">Part one</p>
         <h2>The Data Dundies</h2>
-        <p class="lede">Counted, not voted, among everyone with a page on this site.${small ? ` Some awards are rates, which is how ${charA(D, small)}, with ${fmt.int(D.char[small].lines)} lines, takes one home.` : ''}</p>
       </div></div>
       <div class="dn-wall">${list.map((a, i) => dundieCard(D, a, i)).join('')}</div>
-      ${hasStage ? '<p class="dn-note">* Counted from bracketed notes like [sighs] in the fan transcript. Fans didn’t mark every sigh, so read each number as “at least”.</p>' : ''}
     </section>
 
     <section class="section wrap" id="the-real-ones" data-jump>
       <div class="section-head"><div>
-        <p class="eyebrow">Part two</p>
         <h2>The real ones</h2>
-        <p class="lede">The two ceremonies the show films.${ph && inTwo ? ` “Dundie” is said ${fmt.times(ph.total)} in the whole show, and ${fmt.int(inTwo)} of those are in these two episodes.` : ''}</p>
       </div></div>
       <div class="grid g2 dr-grid">${REAL.map((c, ci) => realShelf(D, c, ci)).join('')}</div>
     </section>`,
@@ -610,7 +519,7 @@ export function dundies(D, lines) {
         }).catch(() => {
           if (!root.isConnected) return;
           const st = root.querySelector(`.dr-status[data-c="${ci}"]`);
-          if (st) st.textContent = 'The transcript didn’t load, so no speeches this time. The awards stand.';
+          if (st) st.textContent = 'The transcript didn’t load.';
         });
       });
     },
@@ -622,28 +531,6 @@ export function dundies(D, lines) {
 // Which pairs are which. Anything new in the data lands in "the other ones".
 const MAIN = ['jim-pam', 'michael-holly', 'michael-jan', 'dwight-angela', 'andy-erin'];
 const NOT = ['michael-dwight'];
-const epT = (D, t) => {
-  const e = D.episodes.find((x) => x.t === t);
-  return e ? epA(D, e.id) : `“${esc(t)}”`;
-};
-// An episode named in passing, in the sentence's own words and without the quotes a title gets.
-const epW = (D, e, text) => (e ? `<a href="#/episode/${e.id}">${esc(text)}</a>` : esc(text));
-const epNamed = (D, t, text = t) => epW(D, D.episodes.find((x) => x.t === t), text);
-const seaA = (n, text = `season ${n}`) => `<a href="#/season/${n}">${esc(text)}</a>`;
-const BLURB = {
-  'jim-pam': (D) => `A teapot, ${epNamed(D, 'Casino Night')}, a gas station in the rain.`,
-  'michael-holly': (D) => `She arrives in ${epT(D, 'Goodbye, Toby')}, gets sent to Nashua, comes back, and he follows her to Colorado.`,
-  'michael-jan': (D) => `Corporate, then the condo, the candles and ${epT(D, 'Dinner Party')}.`,
-  'dwight-angela': (D) => `Sprinkles, the Senator, and a wedding in the ${epNamed(D, 'Finale')}.`,
-  'andy-erin': () => `The Nard Dog and the receptionist. In ${seaA(9)} he takes a boat trip and is gone for three months.`,
-  'jim-karen': (D) => `Stamford, ${epNamed(D, 'The Merger', 'the merger')}, and a job interview in New York.`,
-  'pam-roy': () => 'Engaged since before the cameras showed up. She calls off the wedding.',
-  'andy-angela': (D) => `He proposes in the ${epW(D, D.episodes[D.seasons[3]?.last], 'season 4 finale')}. ${charA(D, 'Phyllis')} says something at Christmas.`,
-  'ryan-kelly': (D) => `On, off, on, off, and in the ${epNamed(D, 'Finale')}, gone together.`,
-  'erin-pete': (D) => `Plop. ${seaA(9, 'Season 9')}. Not ${charA(D, 'Jim')}’s brother Pete from ${epT(D, 'Employee Transfer')}, who’s kept separate.`,
-  'michael-dwight': () => 'The World’s Best Boss and the Assistant to the Regional Manager.',
-};
-
 function pairColours(c) {
   const ca = color(c.a);
   let cb = color(c.b);
@@ -674,7 +561,6 @@ const TRUSTED = [
 const trusted = (D, c, r) => TRUSTED.some((x) => x.pair === c.id && D.episodes[r.ep]?.t === x.t
   && String(r.lines?.[0]?.[1] ?? '').replace(/^["“]/, '').startsWith(x.starts));
 const solid = (D, c, r) => inOrder(D, r.ep) || trusted(D, c, r);
-const nn = (...a) => (a.some((v) => v > 12) ? a.map((v) => fmt.int(v)) : a.map(nw));
 
 // ---------------------------------------------------------------- Couples: charts
 
@@ -866,81 +752,48 @@ function panelHtml(D, c) {
   const P = presence(D, c);
   const onlyA = P.filter((p) => p.a && !p.b).length;
   const onlyB = P.filter((p) => p.b && !p.a).length;
-  const peak = (arr) => {
-    const m = Math.max(...arr);
-    if (!m) return 'Never.';
-    const tot = arr.reduce((x, y) => x + y, 0);
-    const ss = arr.map((v, i) => (v === m ? i + 1 : 0)).filter(Boolean);
-    if (m === tot) return m === 1 ? `Just once, in ${seaA(ss[0])}.` : `All ${m} in ${seaA(ss[0])}.`;
-    return ss.length === 1 ? `Most in ${seaA(ss[0])}, with ${m}.` : `Most in seasons ${join(ss.map((n) => seaA(n, String(n))))}, ${m} each.`;
-  };
-  // The longest run that can be trusted as one conversation. Only if a pair has none does another stand in, with a warning.
+  // The longest run that can be trusted as one conversation. Only if a pair has none does another stand in.
   const runs = c.runs || [];
   const good = runs.filter((r) => solid(D, c, r));
   const run = good[0] || runs[0];
   const runE = run ? E[run.ep] : null;
   const stitched = !!run && !good.length;
   const hidden = run ? run.n - run.lines.length - (run.end?.length || 0) : 0;
-  const rest = runs.filter((r) => r !== run);
-  const above = rest.filter((r) => r.n > run.n);
-  // The data keeps each pair's top three runs (build_data.py, pair_runs[:3]), so the third one's length may be shared by
-  // runs past the cut (Jim & Pam have three at 23). Leave that length off, the way the Dundie boards do. A tie with the
-  // longest one is still named: recounted from data/lines, Andy & Erin (18) and Jim & Karen (11) have exactly three each.
-  const cutN = runs.length >= 3 ? runs[runs.length - 1].n : -1;
-  const tied = rest.filter((r) => run && r.n === run.n);
-  const below = rest.filter((r) => run && r.n < run.n && r.n !== cutN);
-  const byN = [];
-  for (const r of below) {
-    const g = byN.find((x) => x.n === r.n);
-    if (g) g.rs.push(r); else byN.push({ n: r.n, rs: [r] });
-  }
-  let runNotes = '';
-  if (stitched) {
-    runNotes += '<p class="cp-fine">That transcript has a stretch where two scenes trade lines, so this may be more than one conversation.</p>';
-  } else if (run) {
-    if (above.length) runNotes += `<p class="cp-fine">${join(above.map((r) => `${epA(D, r.ep)} (${r.n})`))} ${above.length > 1 ? 'are' : 'is'} longer on paper, but two scenes trade lines in ${above.length > 1 ? 'those transcripts' : 'that transcript'}.</p>`;
-    if (tied.length) runNotes += `<p class="cp-fine">Tied at ${run.n} lines with ${join(tied.map((r) => `${epA(D, r.ep)}${solid(D, c, r) ? '' : ' (mixed-up transcript)'}`))}.</p>`;
-    if (byN.length) runNotes += `<p class="cp-fine">Next longest: ${join(byN.map((g) => `${join(g.rs.map((r) => epA(D, r.ep)))} (${g.n}${g.rs.length > 1 ? ' each' : ''}${g.rs.some((r) => !solid(D, c, r)) ? ', mixed-up transcript' : ''})`))}.</p>`;
-  }
   const pages = [c.a, c.b].filter((k) => D.char[k]);
-  const missing = [c.a, c.b].filter((k) => !D.char[k]);
 
   return `
     <div class="cp-hero">
       <div class="cp-avs">${avatar(D, c.a, 'cp-av')}${avatar(D, c.b, 'cp-av')}</div>
       <div class="cp-hero-t">
         <h2 class="cp-title">${esc(c.a)} <span class="cp-amp">&amp;</span> ${esc(c.b)}</h2>
-        ${BLURB[c.id] ? `<p class="cp-blurb">${BLURB[c.id](D)}</p>` : ''}
         ${pages.length ? `<p class="cp-pages small">${pages.map((k) => `<a class="link-arrow" href="#/character/${slug(k)}">${esc(D.char[k].name)}</a>`).join('')}</p>` : ''}
       </div>
     </div>
     <div class="stats cp-stats rv">
-      <div class="stat"><div class="stat-label">Shared episodes</div><div class="stat-value">${c.shared.length}<small>of ${E.length}</small></div><div class="stat-note">Both of them speak.</div></div>
-      <div class="stat"><div class="stat-label">Back-and-forths</div><div class="stat-value">${c.clean ? fmt.dec(c.perShared, 1) : '–'}</div><div class="stat-note">${c.clean ? `Per shared episode. ${fmt.int(c.back)} across ${c.clean === c.shared.length ? `all ${fmt.int(c.clean)}` : `the ${fmt.int(c.clean)} with a clean transcript`}.` : 'None of their shared episodes has a clean transcript.'}</div></div>
-      <div class="stat"><div class="stat-label">${esc(first(c.a))} says “${esc(first(c.b))}”</div><div class="stat-value">${fmt.int(c.aSays)}</div><div class="stat-note">${peak(c.aSeason)}</div></div>
-      <div class="stat"><div class="stat-label">${esc(first(c.b))} says “${esc(first(c.a))}”</div><div class="stat-value">${fmt.int(c.bSays)}</div><div class="stat-note">${peak(c.bSeason)}</div></div>
-      <div class="stat"><div class="stat-label">“I love you” lines</div><div class="stat-value cp-ily"><span>${c.ilyA}<small>${esc(c.a)}</small></span><span>${c.ilyB}<small>${esc(c.b)}</small></span></div><div class="stat-note">Said to anyone, over the whole show.</div></div>
+      <div class="stat"><div class="stat-label">Shared episodes</div><div class="stat-value">${c.shared.length}<small>of ${E.length}</small></div></div>
+      <div class="stat"><div class="stat-label">Back-and-forths</div><div class="stat-value">${c.clean ? fmt.dec(c.perShared, 1) : '–'}</div><div class="stat-note">${c.clean ? 'Per shared episode' : 'No clean transcript'}</div></div>
+      <div class="stat"><div class="stat-label">${esc(first(c.a))} says “${esc(first(c.b))}”</div><div class="stat-value">${fmt.int(c.aSays)}</div></div>
+      <div class="stat"><div class="stat-label">${esc(first(c.b))} says “${esc(first(c.a))}”</div><div class="stat-value">${fmt.int(c.bSays)}</div></div>
+      <div class="stat"><div class="stat-label">“I love you” lines</div><div class="stat-value cp-ily"><span>${c.ilyA}<small>${esc(c.a)}</small></span><span>${c.ilyB}<small>${esc(c.b)}</small></span></div></div>
     </div>
     <div class="grid g-7-5 mt cp-pair-grid">
       <div class="card rv" id="names" data-sec="Names">
         <h3 class="card-title">Saying each other’s name</h3>
-        <p class="card-sub">Talking to each other or about each other, it all counts.</p>
         <div class="legend"><span><i class="sq" style="background:${ca}"></i>${esc(c.a)}, above the line</span><span><i class="sq" style="background:${cb}"></i>${esc(c.b)}, below</span></div>
         <div class="cp-mirror"></div>
         <p class="cp-sr" aria-live="polite" data-live="mirror"></p>
       </div>
       <div class="card rv cp-runcard${stitched ? ' cp-stitched' : ''}" style="--d:.06s">
         <h3 class="card-title" id="longest" data-sec="Longest conversation">${stitched ? 'Their longest stretch' : 'Their longest conversation'}</h3>
-        ${run && runE ? `<p class="card-sub"><b class="cp-runn">${run.n} lines</b> ${stitched ? 'in a row from just the two of them, in the transcript of' : 'with nobody else getting a word in, in'} ${epA(D, runE.id)}, <span class="cp-nw">${epCode(runE)}</span>.</p>
-        <div class="script cp-run">${run.lines.map(([k, t]) => scriptLn(k, clip(t, 200))).join('')}${hidden > 0 ? `<div class="cp-gap"><span>${fmt.plural(hidden, 'more line')}</span></div>` : ''}${(run.end || []).map(([k, t]) => scriptLn(k, clip(t, 200))).join('')}</div>
-        ${runNotes}` : '<p class="card-sub">No stretch where only the two of them talk.</p>'}
+        ${run && runE ? `<p class="card-sub"><b class="cp-runn">${run.n} lines</b>, ${epA(D, runE.id)}, <span class="cp-nw">${epCode(runE)}</span></p>
+        <div class="script cp-run">${run.lines.map(([k, t]) => scriptLn(k, clip(t, 200))).join('')}${hidden > 0 ? `<div class="cp-gap"><span>${fmt.plural(hidden, 'more line')}</span></div>` : ''}${(run.end || []).map(([k, t]) => scriptLn(k, clip(t, 200))).join('')}</div>` : '<p class="card-sub">No stretch where only the two of them talk.</p>'}
       </div>
     </div>
     <div class="card rv mt" id="episodes" data-sec="Every episode">
       <div class="card-head">
         <div>
           <h3 class="card-title">Every episode, both of them</h3>
-          <p class="card-sub">One cell per episode, in air order. Top half ${esc(c.a)}, bottom half ${esc(c.b)}; solid means both.${missing.length ? ` ${join(missing.map(esc))} ${missing.length > 1 ? 'aren’t' : 'isn’t'} one of the ${D.characters.length} people I track episode by episode, so that half only shows up when ${esc(missing.length > 1 ? 'they' : (missing[0] === c.a ? c.b : c.a))} is there too.` : ''}</p>
+          <div class="legend"><span><i class="sq" style="background:${ca}"></i>${esc(c.a)}, top</span><span><i class="sq" style="background:${cb}"></i>${esc(c.b)}, bottom</span></div>
         </div>
         <p class="cp-tally small">${[`Both: <b>${c.shared.length}</b>`, D.char[c.b] ? `Only ${esc(c.a)}: <b>${onlyA}</b>` : `${esc(c.a)} without ${esc(c.b)}: <b>${onlyA}</b>`, D.char[c.b] && D.char[c.a] ? `Only ${esc(c.b)}: <b>${onlyB}</b>` : ''].filter(Boolean).join(' · ')}</p>
       </div>
@@ -978,40 +831,6 @@ export function couples(D) {
     { label: 'Not a couple, but', items: NOT.map((id) => byId[id]).filter(Boolean) },
   ].filter((g) => g.items.length);
 
-  // The headline is whoever has the most back-and-forth per shared episode, among the actual couples.
-  const romantic = list.filter((c) => !NOT.includes(c.id) && c.shared.length >= 10 && c.clean);
-  const ranked = [...romantic].sort((x, y) => y.perShared - x.perShared);
-  const top = ranked[0];
-  const jp = byId['jim-pam'];
-  const md = byId['michael-dwight'];
-  const mostShared = [...romantic].sort((x, y) => y.shared.length - x.shared.length)[0];
-  const discount = E.find((e) => /^couples discount$/i.test(e.t));
-
-  let h1 = 'Couples <em>Discount.</em>';
-  let lede = '';
-  if (top) {
-    const jpTop = top === jp;
-    h1 = jpTop ? 'Jim and Pam, <em>as advertised.</em>' : 'The most intense pair <em>isn’t Jim and Pam.</em>';
-    // Each pair's name opens its panel, the first time the lede says it.
-    const said = new Set();
-    const and = (c) => {
-      const t = `${esc(c.a)} and ${esc(c.b)}`;
-      if (said.has(c.id)) return t;
-      said.add(c.id);
-      return `<a href="${pairHref(c)}">${t}</a>`;
-    };
-    lede = `${and(top)} go back and forth ${fmt.dec(top.perShared, 1)} times in an average episode they share`;
-    if (md && jp && md.perShared > jp.perShared && md !== top) lede += `; ${and(md)}, who are not a couple, do ${fmt.dec(md.perShared, 1)}`;
-    lede += '.';
-    if (top.clean < 10) {
-      const [sh, cl] = nn(top.shared.length, top.clean);
-      lede += ` It’s a small sample: they share ${sh} episodes, and only ${cl} of those transcripts are in order.`;
-    }
-    const inMost = (c) => `${c.shared.length} of the ${E.length} episodes`;
-    if (!jpTop && jp) lede += ` ${and(jp)} manage ${fmt.dec(jp.perShared, 1)}${mostShared === jp ? `, but they’re both in ${inMost(jp)}` : ''}.`;
-    if (mostShared && (jpTop || mostShared !== jp)) lede += ` ${and(mostShared)} are both in ${inMost(mostShared)}.`;
-  }
-
   const sel0 = list.find((c) => c.id === MAIN[0]) || list[0];
   const bySaid = [...list].sort((x, y) => y.aSays + y.bSays - (x.aSays + x.bSays));
   const maxSaid = Math.max(1, ...list.map((c) => Math.max(c.aSays, c.bSays)));
@@ -1037,10 +856,7 @@ export function couples(D) {
     title: PG.couples.name,
     html: `
     <section class="wrap page-head">
-      <p class="eyebrow">${esc(PG.couples.name)}</p>
-      <h1>${h1}</h1>
-      <p class="lede">${lede}</p>
-      ${discount ? `<p class="cp-named small muted">Named after ${epA(D, discount.id)}, ${epCode(discount)}.</p>` : ''}
+      <h1>${esc(PG.couples.name)}</h1>
     </section>
 
     <section class="wrap">
@@ -1053,13 +869,11 @@ export function couples(D) {
 
     <section class="section wrap" id="all-pairs" data-sec="All ${nw(list.length)} pairs">
       <div class="section-head"><div>
-        <p class="eyebrow">Side by side</p>
         <h2>All ${nw(list.length)} pairs</h2>
       </div>${answers ? `<a class="link-arrow cp-out" href="${answers.h}">${esc(PG.dialogue.name)}: ${esc(answers.t)}</a>` : ''}</div>
       <div class="grid g2">
         <div class="card rv">
           <h3 class="card-title">Back-and-forths per shared episode</h3>
-          <p class="card-sub">One of them speaks, then the other, straight away. The small number is how many episodes that’s averaged over.</p>
           <div class="cp-rank">${byPer.map((c, i) => `<a class="cp-row" href="${pairHref(c)}" style="--d:${(i * 0.04).toFixed(2)}s" aria-label="${esc(`${c.a} and ${c.b}: ${fmt.dec(c.perShared, 1)} per shared episode, over ${fmt.plural(c.clean, 'clean episode')}`)}">
             <span class="cp-rn">${dots(c)}<span>${pairName(c)}</span></span>
             <span class="cp-rt"><span style="width:${((c.perShared / maxPer) * 100).toFixed(1)}%"></span></span>
@@ -1068,7 +882,6 @@ export function couples(D) {
         </div>
         <div class="card rv" style="--d:.06s">
           <h3 class="card-title">Who says whose name</h3>
-          <p class="card-sub">The first person’s count on the left, the second person’s on the right.</p>
           <div class="cp-fly">${bySaid.map((c, i) => {
             const { ca, cb } = pairColours(c);
             return `<a class="cp-frow" href="${pairHref(c)}" style="--d:${(i * 0.04).toFixed(2)}s" aria-label="${esc(`${c.a} says ${c.b} ${fmt.times(c.aSays)}, ${c.b} says ${c.a} ${fmt.times(c.bSays)}`)}">
@@ -1080,7 +893,6 @@ export function couples(D) {
         </div>
       </div>
       ${tableView(cols, list)}
-      ${D.totals.shuffled ? `<p class="cp-caveat">${D.totals.shuffled === 1 ? 'One fan transcript has a stretch where two scenes trade lines, so that episode is' : `${cap(nw(D.totals.shuffled))} fan transcripts have a stretch where two scenes trade lines, so those episodes are`} left out of every back-and-forth count.</p>` : ''}
     </section>`,
     after(app) {
       const root = app.firstElementChild || app;
