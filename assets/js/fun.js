@@ -1,6 +1,7 @@
 // The Dundies (#/dundies) and Couples Discount (#/couples).
 
 import { esc, fmt, slug, color, initials, epCode, hover, tip, observe, tableView } from './ui.js';
+import { face } from './faces.js';
 import { mount, epTip } from './charts.js';
 import { PAGES, SPOTS } from './sitemap.js';
 
@@ -54,7 +55,7 @@ function clip(t, n = 220) {
   return `${s.slice(0, n).replace(/\s+\S*$/, '').replace(/[\s,;:.-]+$/, '')}…`;
 }
 const scriptLn = (k, t) => `<div class="ln"><span class="sp"><i class="dot" style="background:${color(k)}"></i>${esc(k)}</span><span class="tx">${esc(t)}</span></div>`;
-const avatar = (D, k, cls = '') => `<span class="avatar ${cls}" style="--cc:${color(k)}" aria-hidden="true">${esc(initials(D.char[k]?.name ?? k))}</span>`;
+const avatar = (D, k, cls = '') => `<span class="avatar ${cls}" style="--cc:${color(k)}" aria-hidden="true">${esc(initials(D.char[k]?.name ?? k))}${face(k)}</span>`;
 
 const shareIcon = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13V3M6 7l4-4 4 4M4 11v5a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-5"/></svg>';
 
