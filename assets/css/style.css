@@ -2495,7 +2495,10 @@ a.cp-row, a.cp-frow { text-decoration: none; min-height: 40px; }
 .eq-stats:empty { display: none; }
 .eq-stats b { color: var(--ink); font-weight: 650; }
 .eq-stats .eq-toast { margin: 0; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 650; line-height: 1.3; animation: none; }
-.eq-play .qz-card { animation-duration: .25s; }
+/* Quick enough that the next question is never waiting on an animation. */
+.eq-play .qz-card, .eq-play .qz-reveal, .eq-play .qz-badge, .eq-play .qz-opt.is-right, .eq-play .qz-opt.is-wrong, .eq-play .qz-mug, .eq-play .qz-trophy, .eq-play .qz-res-score, .eq-play .qz-pip.fresh { animation-duration: .25s; }
+.eq-play .qz-res-score, .eq-play .qz-sq { animation-duration: .25s; animation-delay: 0s; }
+.eq-play .qz-opt:not(:disabled) { animation-duration: .25s; animation-delay: calc(var(--i, 0) * .03s); }
 .eq-play .qz-loading { min-height: 280px; }
 .eq-play .qz-tabs { max-width: none; }
 .eq-play .qz-tab { min-height: 48px; align-items: center; text-align: center; }

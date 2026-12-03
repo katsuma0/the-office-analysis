@@ -451,7 +451,7 @@ function play(D, quizPool, root) {
       <div class="qz-res-top">
         ${mug(title)}
         <div class="qz-res-txt">
-          <h2 class="qz-res-title">${esc(title)}</h2>
+          <h2 class="qz-sr">${esc(title)}</h2>
           <p class="qz-res-score"><b>${score}</b><span>/${DAILY}</span></p>
           ${squares(right)}
           <div class="qz-actions">
