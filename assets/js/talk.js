@@ -1,6 +1,6 @@
 import { $, $$, esc, fmt, slug, color, hbars, epCode, count } from './ui.js';
 import { columns, matrix, timeline, scatter, strip } from './charts.js';
-import { PAGES, OLD } from './sitemap.js';
+import { PAGES } from './sitemap.js';
 
 const SUGGEST = ['beets', 'Cornell', 'Scranton Strangler', 'pretzel', 'parkour', 'Michael Scarn', 'Bob Vance', 'boom roasted', 'scotts tots', 'Jell-O', 'I love you', 'the warehouse'];
 
@@ -10,8 +10,6 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 const nw = (n) => WORDS[n] ?? fmt.int(n);
 const and = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
-// When the items have commas of their own, semicolons keep the list readable.
-const andSemi = (xs) => (xs.some((x) => x.includes(',')) && xs.length > 2 ? `${xs.slice(0, -1).join('; ')}; and ${xs[xs.length - 1]}` : and(xs));
 // Non-breaking spaces so "p = 0.009" and "r = −0.41" never split across lines.
 const NB = '\u00a0';
 const R = `r${NB}=${NB}`;
@@ -26,12 +24,9 @@ const charHref = (D, k) => (D.char[k] ? `#/character/${slug(k)}` : null);
 const PG = Object.fromEntries(PAGES.map((p) => [p.key, p]));
 // A character's name, linked when they have a page. Only the main cast do.
 const charA = (D, k) => (D.char[k] ? `<a href="${charHref(D, k)}">${esc(k)}</a>` : esc(k));
-// Links each name the first time it comes up and prints it plain after that, so a paragraph never links someone twice.
-const linker = (D) => { const seen = new Set(); return (k) => (seen.has(k) ? esc(k) : (seen.add(k), charA(D, k))); };
 const coupleOf = (D, a, b) => (D.couples || []).find((c) => (c.a === a && c.b === b) || (c.a === b && c.b === a));
 const searchHref = (q) => `#/dialogue/q/${encodeURIComponent(q)}`;
 const pEq = (p) => { const s = pFmt(p); return s.startsWith('<') ? `p${NB}<${NB}${s.slice(2)}` : `p${NB}=${NB}${s}`; };
-const share = (v, d = 1) => fmt.pct(v * 100, d);
 const dot = (k) => `<i class="dot" style="background:${color(k)}"></i>`;
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -96,18 +91,6 @@ function highlight(text, rx, cls = '') {
   return out + say(text.slice(last));
 }
 
-// The whole word a match sits in, as written: "Cornell" inside "Cornell's" gives "Cornell's".
-function wordAt(text, rx) {
-  const f = fold(text);
-  rx.lastIndex = 0;
-  const m = rx.exec(f);
-  if (!m) return '';
-  const a = m.index + m[1].length;
-  let z = a + m[2].length;
-  while (z < text.length && /[A-Za-z0-9'’]/.test(f[z])) z++;
-  return text.slice(a, z).replace(/['’]$/, '');
-}
-
 // The whole transcript, loaded once per visit, plus its search index.
 const S = { all: null, idx: null, loading: null, done: 0, onProgress: null };
 function loadAll(D, lines) {
@@ -137,13 +120,12 @@ function find(Q, whole = Q.whole) {
 
 // ---------------------------------------------------------------- dialogue
 
-// Notes for the famous lines the transcript doesn't have. The data can only say they're missing;
-// why is mine, checked by hand. `try` is the closest thing it does have.
+// The famous lines the transcript doesn't have, checked by hand. `try` is the closest thing it does have.
 const MISSING = {
-  'worlds best boss': { who: 'Michael', where: 'On the mug', note: 'It’s printed on the mug. Nobody says it out loud.', try: 'best boss' },
-  'shots you dont take': { who: 'Michael', where: 'On a whiteboard', note: 'It’s on a whiteboard, credited to Wayne Gretzky, then to Michael Scott. Nobody reads it out.' },
+  'worlds best boss': { who: 'Michael', where: 'On the mug', try: 'best boss' },
+  'shots you dont take': { who: 'Michael', where: 'On a whiteboard' },
   // Kevin does say this one on screen, so the stamp can't say "never said".
-  'few word do trick': { who: 'Kevin', ep: 'The Incentive', stamp: 'Cut off', note: 'The transcript cuts Kevin off at “So me think”. Fitting.', try: 'So me think' },
+  'few word do trick': { who: 'Kevin', ep: 'The Incentive', stamp: 'Cut off', try: 'So me think' },
 };
 // The data counts "lost your mind" under a label that reads as if someone says it to Stanley. Stanley is the one
 // asking, and 5 of the 6 lines are the full "Have you lost your mind?" (the sixth is "Son, you've lost your mind."
@@ -202,8 +184,7 @@ function quoteWall(D) {
     const whoLine = !k ? '' : x.n > 1 ? `${dot(k)}${charA(D, k)}${solo ? ', every time' : ' says it most'}` : `${dot(k)}${charA(D, k)}${link || miss?.where ? ` · ${link || esc(miss.where)}` : ''}`;
     const all = x.n === 2 ? 'both' : 'all';
     let note = '';
-    if (!x.n) note = `${esc(miss?.note || 'Not in the transcript.')}${miss?.try ? ' <span class="tk-try">Tap for the closest it gets.</span>' : ''}`;
-    else if (x.n > 1 && x.eps > 1) note = `${times && times !== x.n ? `${cap(nw(x.n))} lines, in` : 'In'} ${fmt.plural(x.eps, 'episode')}, from ${link} on.`;
+    if (x.n > 1 && x.eps > 1) note = `${times && times !== x.n ? `${cap(nw(x.n))} lines, in` : 'In'} ${fmt.plural(x.eps, 'episode')}, from ${link} on.`;
     else if (x.n > 1) note = times && times !== x.n ? `${cap(nw(x.n))} lines, ${all} in ${link}.` : `${cap(all)} in ${link}.`;
     const sr = `${stamp}${times && times !== x.n ? `, in ${fmt.plural(x.n, 'line')}` : ''}.`;
     return `<div class="tk-card rv${x.n ? '' : ' is-never'}${tryQ ? ' is-tap' : ''}" style="--d:${(Math.min(i, 8) * 0.04).toFixed(2)}s"${tryQ ? ` data-q="${esc(tryQ)}"` : ''}>
@@ -214,19 +195,6 @@ function quoteWall(D) {
       <span class="tk-sr">${sr}</span>
     </div>`;
   }).join('');
-}
-
-function nickNote(nk) {
-  const ps = nk.perSeason;
-  const on = ps.map((v, i) => (v ? i + 1 : 0)).filter(Boolean);
-  if (!on.length) return '';
-  const max = Math.max(...ps);
-  const peak = ps.indexOf(max) + 1;
-  const last = on[on.length - 1];
-  if (on.length === 1) return nk.n === 1 ? `In season ${on[0]}.` : `All ${nk.n} in season ${on[0]}.`;
-  if (peak === ps.length) return `More in season ${peak} than any other.`;
-  if (last === ps.length) return `Still at it in season ${last}.`;
-  return `Peaks in season ${peak}. Last heard in season ${last}.`;
 }
 
 // Who's who on the board: a nickname, a plain name said a lot, or someone talking about themself in the third person.
@@ -246,66 +214,10 @@ function nickBoard(D) {
     return `<button type="button" class="tk-nick rv" aria-expanded="false" style="--cc:${color(nk.who)};--d:${(Math.min(i, 6) * 0.04).toFixed(2)}s" data-q="&quot;${esc(nk.nick)}&quot;">
       <span class="tk-nwho">${nickWho(nk)}</span>
       <span class="tk-nn">“${esc(nk.nick)}”</span>
-      <span class="tk-nc">${tally}</span>
+      <span class="tk-nc">${tally}<span class="tk-sr"> ${nk.lines === 1 ? 'Read the line.' : 'Read the lines.'}</span></span>
       <span class="tk-spark" aria-hidden="true">${bars}</span>
-      <span class="tk-nnote">${nickNote(nk)}<span class="tk-sr"> ${nk.lines === 1 ? 'Read the line.' : 'Read the lines.'}</span></span>
     </button>`;
   }).join('');
-}
-
-// Who answers whom, worked out from D.matrix every time so the prose can't drift from the grid.
-function answersProse(D) {
-  const { keys, m, tot, episodes } = D.matrix;
-  const ix = (k) => keys.indexOf(k);
-  const has = (...ks) => ks.every((k) => ix(k) >= 0);
-  const sh = (a, b) => m[ix(a)][ix(b)] / tot[ix(a)];
-  const top = (a) => keys.filter((b) => b !== a).map((b) => ({ k: b, v: sh(a, b) })).sort((x, y) => y.v - x.v);
-  const out = [];
-
-  if (has('Jim', 'Pam')) {
-    const c = linker(D);
-    const tp = top('Pam'), tj = top('Jim');
-    const head = tp[0].k === 'Jim' && tj[0].k === 'Pam' ? `${c('Jim')} and ${c('Pam')} answer each other first.` : tp[0].k === 'Jim' ? `${c('Jim')} answers ${c('Pam')}.` : `${c('Pam')} gets ${c(tp[0].k)} more than ${c('Jim')}.`;
-    out.push(`<p><strong>${head}</strong> When ${c('Pam')} finishes a line, ${c(tp[0].k)} talks next ${share(tp[0].v)} of the time and ${c(tp[1].k)} ${share(tp[1].v)}. When ${c('Jim')} finishes, it’s ${c(tj[0].k)} ${share(tj[0].v)} and ${c(tj[1].k)} ${share(tj[1].v)}.</p>`);
-  }
-
-  if (has('Michael')) {
-    const others = keys.filter((k) => k !== 'Michael');
-    const mine = others.filter((k) => top(k)[0].k === 'Michael');
-    const ex = others.filter((k) => top(k)[0].k !== 'Michael');
-    const c = linker(D);
-    const head = `${c('Michael')} answers ${mine.length === others.length ? 'everyone else' : mine.length * 2 > others.length ? 'most of the others' : 'some of the others'}.`;
-    // Pairs who are each other's first answer get one clause.
-    const used = new Set();
-    const parts = [];
-    for (const k of ex) {
-      if (used.has(k)) continue;
-      const [t1, t2] = top(k);
-      if (ex.includes(t1.k) && top(t1.k)[0].k === k && !used.has(t1.k)) { used.add(k); used.add(t1.k); parts.push(`${c(k)} and ${c(t1.k)}, who get each other`); continue; }
-      used.add(k);
-      parts.push(t1.v - t2.v < 0.01 ? `${c(k)}, who gets ${c(t1.k)} by a hair over ${c(t2.k)}` : `${c(k)}, who gets ${c(t1.k)} ${share(t1.v)} of the time`);
-    }
-    const ms = D.char.Michael?.perSeasonShare || [];
-    const his = ms.map((v, i) => [v, i + 1]).filter(([v]) => v > 1);
-    const vol = his.length
-      ? ` Part of that is volume: in seasons ${his[0][1]} to ${his[his.length - 1][1]} he has ${fmt.pct(Math.min(...his.map((x) => x[0])))} to ${fmt.pct(Math.max(...his.map((x) => x[0])))} of each season’s lines, so he’s the likeliest next voice almost by default.`
-      : '';
-    out.push(`<p><strong>${head}</strong> He’s the most likely next speaker for ${nw(mine.length)} of the other ${nw(others.length)}.${parts.length ? ` The exceptions are ${andSemi(parts)}.` : ''}${vol}</p>`);
-
-    const lean = others.map((k) => ({ k, v: sh(k, 'Michael') })).sort((a, b) => b.v - a.v);
-    const close = lean[0].v - lean[2].v < 0.015;
-    // One clause per person, so no share reads as one of Ryan's next speakers.
-    const c3 = linker(D);
-    let p3 = `${c3(lean[0].k)} leans on ${c3('Michael')} hardest: after ${c3(lean[0].k)} speaks, Michael goes next ${share(lean[0].v)} of the time. After ${c3(lean[1].k)} it’s ${share(lean[1].v)}, and after ${c3(lean[2].k)} ${share(lean[2].v)}${close ? ', so it’s close' : ''}.`;
-    if (has('Angela', 'Dwight')) {
-      const [a1, a2] = top('Angela');
-      const pair = new Set([a1.k, a2.k]);
-      if (a1.v - a2.v < 0.03) p3 += ` ${c3('Angela')} splits it between ${c3(a1.k)} (${share(a1.v)}) and ${c3(a2.k)} (${share(a2.v)})${pair.has('Michael') && pair.has('Dwight') ? ', which tracks' : ''}.`;
-    }
-    out.push(`<p>${p3}</p>`);
-  }
-  out.push(`<p class="small muted">Counted over the ${fmt.int(episodes)} episodes whose transcript is in order. Back-to-back lines also catch scene changes, so read it as who shares scenes.</p>`);
-  return out.join('');
 }
 
 // The longest stretch where only two people talk, the same way build_data.py's two_person_runs finds it.
@@ -400,7 +312,6 @@ function phraseCard(D, p) {
   const said = p.episodes === 1 && first
     ? `${times}, ${p.lines > 1 ? 'all ' : ''}in ${epLink(first)}.`
     : `${times}, across ${fmt.plural(p.episodes, 'episode')}.${most}${first ? ` First: ${epLink(first)}.` : ''}`;
-  const everyone = p.speakers.reduce((s, x) => s + x.n, 0) === p.total;
   const twss = norm(p.label) === 'thats what she said';
   const q = phraseQ(p);
   return `
@@ -409,31 +320,26 @@ function phraseCard(D, p) {
       ${twss ? `<p class="small"><a class="link-arrow" href="${PG.findings.h}@twss-list">All of them, with the setups</a></p>` : ''}
       ${q ? `<p class="small"><button type="button" class="link-arrow tk-read" aria-expanded="false" data-q="${esc(q)}">${p.lines === 1 ? 'Read the line' : `Read all ${fmt.int(p.lines)} lines`}</button></p>` : ''}
       <div id="phr-chart" class="mt"></div></div>
-    <div class="card"><h3 class="card-title">Who says it</h3><p class="card-sub">${everyone ? 'Everyone who says it, by times said.' : `The top ${nw(p.speakers.length)}, by times said.`}</p>
+    <div class="card"><h3 class="card-title">Who says it</h3>
       ${hbars(p.speakers.map((s) => ({ label: s.k, v: s.n, color: color(s.k), dot: color(s.k), k: s.k })), { href: (r) => charHref(D, r.k) })}</div>`;
 }
 
 export function dialogue(D, lines, term) {
   const cats = D.seasons.map((s) => `S${s.n}`);
   const runs = sceneRuns(D);
-  const nScenesShuf = runs.filter((s) => D.episodes[s.ep].shuffled).length;
   const nScenesMore = runs.filter((s) => s.pos > 6).length;
-  // The lede's example is an episode, so it links to it.
-  const tots = D.episodes.find((e) => norm(e.t) === 'scotts tots');
   // In the html below, the jump bar's mark for the longest scenes (#long-scenes) is on a plain wrapper, not on the
   // card. The card slides up 18px as it comes into view, so a jump measured on the card itself landed 18px short.
   return {
     title: term ? `“${parse(term).show}” in the script` : PG.dialogue.name,
     html: `
     <section class="wrap page-head">
-      <p class="eyebrow">${esc(PG.dialogue.name)}</p>
-      <h1>Every line, <em>searchable.</em></h1>
-      <p class="lede">All ${fmt.int(D.totals.lines)} lines, ${fmt.int(D.totals.vocab)} different words. Punctuation doesn’t count, so “scotts tots” finds ${tots ? ttl(tots) : 'Scott’s Tots'}.</p>
+      <h1>${esc(PG.dialogue.name)}</h1>
     </section>
     <section class="wrap" id="search" data-sec="Search">
       <form class="searchbox rv" role="search" id="sform">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
-        <input id="sq" type="search" enterkeyhint="search" placeholder="Try “beets” or “bankruptcy”" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search the script">
+        <input id="sq" type="search" enterkeyhint="search" placeholder="Search the script" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Search the script">
       </form>
       <p class="tk-count" id="s-count" hidden></p>
       <div class="suggest rv">${SUGGEST.map((s) => `<button type="button" class="pill" data-q="${esc(s)}">${esc(s)}</button>`).join('')}</div>
@@ -442,37 +348,29 @@ export function dialogue(D, lines, term) {
     </section>
 
     <section class="section wrap" id="quotables" data-sec="Quotables">
-      <div class="section-head rv"><div><p class="eyebrow">Quotables</p><h2>The lines you quote most, <em>the script says least.</em></h2></div>
-        <p class="small muted tk-head-note">Counted in the fan transcript. Tap a card to read it in the script.</p></div>
+      <div class="section-head rv"><div><h2>Quotables</h2></div></div>
       <div class="tk-wall">${quoteWall(D)}</div>
     </section>
 
     <section class="section wrap" id="jokes" data-sec="Running jokes">
-      <div class="section-head rv"><div><p class="eyebrow">Running jokes</p><h2>Things people kept saying.</h2></div></div>
+      <div class="section-head rv"><div><h2>Running jokes</h2></div></div>
       <div class="pills rv tk-phr" id="phr">${D.phrases.map((p, i) => `<button type="button" class="pill" aria-pressed="${i === 0}" data-i="${i}">${esc(phraseShow(p))}</button>`).join('')}</div>
       <div class="grid g-7-5 mt" id="phr-body"></div>
     </section>
 
     <section class="section wrap" id="nicknames" data-sec="Nicknames">
-      <div class="section-head rv"><div><p class="eyebrow">Nicknames</p><h2>Who calls whom what.</h2></div>
-        <p class="small muted tk-head-note">Counted as whole words, so “Kevin” doesn’t count as a “Kev”. Tap one for every line.</p></div>
+      <div class="section-head rv"><div><h2>Nicknames</h2></div></div>
       <div class="tk-nicks">${nickBoard(D)}</div>
     </section>
 
     <section class="section wrap" id="answers" data-sec="Who answers whom">
-      <div class="section-head rv"><div><p class="eyebrow">Conversation</p><h2>Who answers whom.</h2></div></div>
-      <div class="grid g-7-5" style="align-items:start">
-        <div class="card rv"><h3 class="card-title">After each person speaks, who goes next</h3>
-          <p class="card-sub">Read across a row: after that person finishes a line, how often each of the others speaks next. Rows don’t reach 100% because people outside these ${nw(D.matrix.keys.length)} answer too.</p>
-          <p class="matrix-hint">Swipe sideways to see all ${nw(D.matrix.keys.length)}.</p>
-          <div class="matrix-wrap"><div class="matrix" id="mx"></div></div>
-          <p class="tk-couples"><a class="link-arrow" href="${PG.couples.h}">${esc(PG.couples.name)}: the ships, measured</a></p></div>
-        <div class="prose rv" style="--d:.08s">${answersProse(D)}</div>
-      </div>
+      <div class="section-head rv"><div><h2>Who answers whom</h2></div></div>
+      <div class="card rv"><h3 class="card-title">After each person speaks, who goes next</h3>
+        <div class="matrix-wrap"><div class="matrix" id="mx"></div></div>
+        <p class="tk-couples"><a class="link-arrow" href="${PG.couples.h}">${esc(PG.couples.name)}</a></p></div>
       <div class="mt" id="long-scenes" data-sec="Longest scenes">
       <div class="card rv">
         <h3 class="card-title">The longest two-person scenes</h3>
-        ${nScenesShuf ? `<p class="card-sub">In the ${nScenesShuf === 1 ? 'one' : nw(nScenesShuf)} marked “shuffled transcript”, two scenes trade lines, so the run may be both scenes taking turns.</p>` : ''}
         <ol class="tk-scenes" id="scenes">${scenesList(D, runs)}</ol>
         ${nScenesMore ? `<button type="button" class="btn ghost mt" id="scenes-more">Show all ${nw(runs.length)}</button>` : ''}
       </div>
@@ -495,7 +393,7 @@ export function dialogue(D, lines, term) {
       const status = (t) => { const el = $('#s-status'); if (el) el.textContent = t; };
       // Revealing more takes the button away, so focus moves to the first thing it revealed.
       const focusEl = (el) => { if (!el) return; el.tabIndex = -1; el.focus({ preventScroll: true }); };
-      const loading = () => `<p>Pulling the script out of the filing cabinet. <span class="tk-load-n">${S.done} of ${D.seasons.length} seasons</span></p><div class="tk-bar"><span style="width:${(S.done / D.seasons.length) * 100}%"></span></div>`;
+      const loading = () => `<p>Loading the script. <span class="tk-load-n">${S.done} of ${D.seasons.length} seasons</span></p><div class="tk-bar"><span style="width:${(S.done / D.seasons.length) * 100}%"></span></div>`;
       // The search box and an open card can both be waiting on the script, so every loading bar on the page moves.
       const progress = (n) => {
         $$('.tk-load').forEach((box) => {
@@ -720,20 +618,12 @@ export function dialogue(D, lines, term) {
         render(Q, restore);
       }
 
-      // Unquoted searches match word starts, so "Cornell" also finds "Cornell's". Say how many are whole words,
-      // because the running-joke and nickname counts on this page are whole words.
-      function wholeNote(Q, hits, L, rx) {
-        if (Q.whole) return '<p class="small muted">Whole words only. Drop the quotes to catch longer words that start with it.</p>';
+      // Unquoted searches match word starts. When some hits are longer words, offer the whole-word search.
+      function wholeNote(Q, hits) {
+        if (Q.whole) return '';
         const whole = find(Q, true);
-        const extra = hits.length - whole.length;
-        if (extra <= 0) return '';
-        const set = new Set(whole);
-        const ex = hits.find((i) => !set.has(i));
-        const word = ex != null ? wordAt(L[ex][2], rx) : '';
-        const like = word ? `, like “${esc(word)}”` : '';
-        const btn = `<button type="button" class="tk-link" data-q="&quot;${esc(Q.show)}&quot;">Whole words only</button>`;
-        if (!whole.length) return `<p class="small muted">Only ever the start of a longer word here${like}. ${btn}</p>`;
-        return `<p class="small muted">${fmt.int(whole.length)} of these have it as a whole word. The other ${extra === 1 ? 'one is a longer word' : `${fmt.int(extra)} are longer words`} that start${extra === 1 ? 's' : ''} with it${like}. ${btn}</p>`;
+        if (!whole.length || whole.length === hits.length) return '';
+        return `<p class="small"><button type="button" class="tk-link" data-q="&quot;${esc(Q.show)}&quot;">Whole words only</button></p>`;
       }
 
       function render(Q, restore) {
@@ -743,7 +633,7 @@ export function dialogue(D, lines, term) {
         if (!hits.length) {
           status(`Nobody says ${Q.show} in this transcript.`);
           setCount('No lines');
-          out.innerHTML = `<div class="card"><p class="phrase-big tk-empty">Nobody says ${shownTerm} in this transcript.</p><p class="muted">Fan transcripts miss things, so try fewer words.</p></div>`;
+          out.innerHTML = `<div class="card"><p class="phrase-big tk-empty">Nobody says ${shownTerm} in this transcript.</p></div>`;
           return;
         }
         const bySeason = Array(D.seasons.length).fill(0);
@@ -755,8 +645,7 @@ export function dialogue(D, lines, term) {
           bySpeaker[sp] = (bySpeaker[sp] || 0) + 1;
           byEp[ep] = (byEp[ep] || 0) + 1;
         }
-        const speakers = Object.entries(bySpeaker).sort((a, b) => b[1] - a[1]);
-        const sp = speakers.slice(0, 8);
+        const sp = Object.entries(bySpeaker).sort((a, b) => b[1] - a[1]).slice(0, 8);
         const eps = Object.entries(byEp).sort((a, b) => b[1] - a[1]);
         let most = '';
         if (eps.length > 1 && eps[0][1] > 1) {
@@ -775,12 +664,12 @@ export function dialogue(D, lines, term) {
           <div class="grid g-7-5 tk-res" style="align-items:start">
             <div class="card" id="s-hits"><p class="phrase-big tk-term">${shownTerm}</p>
               <p class="phrase-total">${tally}.${most}</p>
-              ${wholeNote(Q, hits, L, rx)}
-              ${twssNote(Q, hits, L)}
+              ${wholeNote(Q, hits)}
+              ${twssNote(Q)}
               <div class="script mt" id="s-lines"></div><div id="s-more" class="mt"></div></div>
             <div class="grid tk-side">
-              <div class="card"><h3 class="card-title">When it’s said</h3><p class="card-sub">Lines containing it, by season.</p><div id="s-chart"></div></div>
-              <div class="card"><h3 class="card-title">Who says it</h3><p class="card-sub">Lines containing it, by speaker.${speakers.length > sp.length ? ` Top ${nw(sp.length)} of ${fmt.int(speakers.length)}.` : ''}</p>
+              <div class="card"><h3 class="card-title">When it’s said</h3><div id="s-chart"></div></div>
+              <div class="card"><h3 class="card-title">Who says it</h3>
                 ${hbars(sp.map(([k, n]) => ({ label: k, v: n, color: color(k), dot: color(k), k })), { href: (r) => charHref(D, r.k) })}</div>
             </div>
           </div>`;
@@ -807,13 +696,10 @@ export function dialogue(D, lines, term) {
         }
       }
 
-      // The joke tallies leave out Jim asking whether the line is banned. Search finds it, so say why the numbers differ.
-      function twssNote(Q, hits, L) {
+      // The full list of the joke lives on Findings.
+      function twssNote(Q) {
         if (!Q.q.startsWith('thats what she said')) return '';
-        const ask = hits.filter((i) => /^does that include/i.test(L[i][2]));
-        // The title is set the way the "Most in" titles just above it in this card are: linked, not italic.
-        const inEp = ask.length ? D.episodes[L[ask[0]][0]] : null;
-        return `<p class="small muted">${inEp ? `One of these is ${charA(D, L[ask[0]][1])} asking whether it counts, in <a href="#/episode/${inEp.id}">${esc(inEp.t)}</a>. ` : ''}<a href="${PG.findings.h}@twss-list">All ${fmt.int(D.findings.twssLines)} jokes, with the setups</a>.</p>`;
+        return `<p class="small"><a class="link-arrow" href="${PG.findings.h}@twss-list">All of them, with the setups</a></p>`;
       }
 
       go = (t, opts) => { clearTimeout(timer); input.value = t; setURL(t); run(t, opts); };
@@ -866,36 +752,6 @@ export function dialogue(D, lines, term) {
 
 // ---------------------------------------------------------------- findings
 
-// build_data.py shuffles the labels 20,000 times and reports (hits + 1) / (20,000 + 1).
-const SHUFFLES = 20000;
-const permText = (p) => {
-  const k = Math.round(p * (SHUFFLES + 1)) - 1;
-  return k <= 0 ? 'It never did.' : `It did ${fmt.times(k)}, about 1 in ${fmt.int(SHUFFLES / k)}.`;
-};
-
-function twssCallouts(D, list) {
-  const E = D.episodes;
-  const out = [];
-  const byEp = {};
-  list.forEach((x) => (byEp[x.ep] ||= []).push(x));
-  for (const [ep, xs] of Object.entries(byEp)) {
-    const feeders = new Set(xs.map((x) => x.setup?.k));
-    if (xs.length >= 3 && feeders.size === 1 && xs[0].setup) { const c = linker(D); out.push(`${c(xs[0].setup.k)} feeds ${c(xs[0].k)} ${nw(xs.length)} in ${ttl(E[+ep])}.`); }
-  }
-  const both = list.find((x) => x.self && x.k !== 'Michael');
-  if (both) out.push(`${charA(D, both.k)} does both halves in ${ttl(E[both.ep])}.`);
-  const same = list.filter((x) => x.setup && /harder than it has to be/i.test(x.setup.t));
-  if (same.length >= 2) {
-    const [a, b] = same;
-    const gap = Math.abs(E[b.ep].s - E[a.ep].s);
-    const c = linker(D);
-    out.push(`${c(a.setup.k)} and ${c(b.setup.k)} hand ${c(a.k)} the same setup, “harder than it has to be”, ${gap ? `${nw(gap)} season${gap === 1 ? '' : 's'} apart` : 'in the same season'}.`);
-  }
-  const last = list[list.length - 1];
-  if (last) out.push(`The show’s last one is ${charA(D, last.k)}’s, in ${E[last.ep].t === 'Finale' ? `the <a href="#/episode/${last.ep}"><em>Finale</em></a>` : ttl(E[last.ep])}.`);
-  return out;
-}
-
 function twssItems(D, list) {
   const rx = marker(parse('thats what she said'));
   const punch = (t) => highlight(t, rx, 'tk-ph');
@@ -907,8 +763,7 @@ function twssItems(D, list) {
       rx.lastIndex = 0;
       const m = rx.exec(fold(x.t));
       const cut = m ? m.index + m[1].length : 0;
-      body = `<p class="tk-pl" style="--cc:${color(x.k)}"><b>${dot(x.k)}${esc(x.k)}</b> <span class="tk-su-in">${say(x.t.slice(0, cut))}</span>${punch(x.t.slice(cut))}</p>
-        <p class="tk-why">Setup and punchline in the same breath.</p>`;
+      body = `<p class="tk-pl" style="--cc:${color(x.k)}"><b>${dot(x.k)}${esc(x.k)}</b> <span class="tk-su-in">${say(x.t.slice(0, cut))}</span>${punch(x.t.slice(cut))}</p>`;
     } else {
       body = `${x.setup ? `<p class="tk-su"><b>${dot(x.setup.k)}${esc(x.setup.k)}</b> ${say(x.setup.t)}</p>` : ''}
         <p class="tk-pl" style="--cc:${color(x.k)}"><b>${dot(x.k)}${esc(x.k)}</b> ${punch(x.t)}${x.n > 1 ? ` <span class="tk-x">×${x.n}</span>` : ''}</p>
@@ -921,57 +776,24 @@ function twssItems(D, list) {
 export function findings(D) {
   const F = D.findings;
   const E = D.episodes;
-  const M = F.michaelRating, V = F.michaelViewers, C = F.michaelRatingCore;
+  const M = F.michaelRating;
   const andy = F.andy;
   const bye = E[F.goodbye];
-  const sb = E[F.superBowl];
-  const hours = E.filter((e) => e.hour);
-  // michaelRatingCore drops every hour-long, Goodbye, Michael and the last three episodes (build_data.py).
-  const finalRun = E[E.length - 3];
   const holidays = E.filter((e) => e.holiday);
-  // What kind of night each hour-long was, from the data: the Super Bowl slot, a season's last or first episode, Christmas.
-  const firsts = new Set(D.seasons.map((s) => s.first));
-  const lasts = new Set(D.seasons.map((s) => s.last));
-  const kinds = [
-    ['the one after the Super Bowl', 'the one after the Super Bowl', (e) => e.id === F.superBowl],
-    ['season finale', 'season finales', (e) => lasts.has(e.id)],
-    ['season premiere', 'season premieres', (e) => firsts.has(e.id)],
-    ['Christmas episode', 'Christmas episodes', (e) => e.holiday && /christmas/i.test(e.t)],
-  ];
-  const used = new Set();
-  const occasions = kinds.map(([one, many, test]) => {
-    const xs = hours.filter((e) => !used.has(e.id) && test(e));
-    xs.forEach((e) => used.add(e.id));
-    return !xs.length ? '' : one === many ? one : xs.length === 1 ? `one ${one}` : `${nw(xs.length)} ${many}`;
-  }).filter(Boolean);
-  const otherHours = hours.filter((e) => !used.has(e.id));
-  // Speakers and ratings on each side of Michael leaving, half-hours only, the same episodes as the cast-size test.
-  const halves = E.filter((e) => !e.hour);
-  const mean = (xs, f) => xs.reduce((t, e) => t + f(e), 0) / xs.length;
-  const castA = halves.filter((e) => e.id <= F.goodbye), castB = halves.filter((e) => e.id > F.goodbye);
   const list = F.twssList;
-  const multi = list.filter((x) => x.n > 1);
-  const twMichael = F.twssBy.find((t) => t.k === 'Michael');
   // Section Five's line comes from the four cards under it, so it can't call a pass a miss.
   const fiveP = [['bigger casts', F.speakersCorr.p], ['holiday episodes', F.holiday.p], ['longer scripts', F.linesCorr.p], ['Michael’s share of lines', F.michaelShareCorr.p]];
   const pass = fiveP.filter(([, p]) => p < 0.05).map(([k]) => k);
-  // Links the sentences below use: the ranked list filtered the way each number was counted, and the script search.
+  // The ranked list, filtered the way each number was counted.
   const ranked = (q) => `${PG.episodes.h}@${q}`;
-  const here = (id) => `${PG.findings.h}@${id}`;
-  const c2 = linker(D);
-  const multiLine = multi.length ? ` The extra ${multi.length === 1 ? (multi[0].n === 2 ? 'one is' : `${nw(multi[0].n - 1)} are`) : 'ones are'} ${and(multi.map((x) => `${c2(x.k)} saying it ${x.n === 2 ? 'twice' : `${nw(x.n)} times`} in one go in ${ttl(E[x.ep])}`))}.` : '';
-  // Niagara and The Delivery are two rows each in the data. The name links to the first half.
-  const part1 = (name) => { const e = E.find((x) => x.t.startsWith(`${name}:`)); return e ? `<a href="#/episode/${e.id}"><em>${esc(name)}</em></a>` : `<em>${esc(name)}</em>`; };
-  const fiveLine = !pass.length ? 'A few more I checked. None of them clears the bar, which is a result too.'
-    : pass.length === 1 && pass[0] === 'bigger casts' ? 'A few more I checked. Only bigger casts clears the bar, and that turns out to be the era.'
-    : `A few more I checked. ${pass.length === 1 ? 'Only one clears' : `${cap(nw(pass.length))} clear`} the bar: ${and(pass)}.`;
+  const fiveLine = !pass.length ? 'None of them clears the bar.'
+    : pass.length === 1 && pass[0] === 'bigger casts' ? 'Only bigger casts clears the bar, and that turns out to be the era.'
+    : `${pass.length === 1 ? 'Only one clears' : `${cap(nw(pass.length))} clear`} the bar: ${and(pass)}.`;
   return {
     title: PG.findings.name,
     html: `
     <section class="wrap page-head">
-      <p class="eyebrow">${esc(PG.findings.name)}</p>
-      <h1>What the numbers <em>actually say.</em></h1>
-      <p class="lede">Five questions fans argue about, answered with the data and a couple of statistical tests.</p>
+      <h1>${esc(PG.findings.name)}</h1>
     </section>
     <div class="wrap">
 
@@ -982,15 +804,12 @@ export function findings(D) {
         <span class="verdict yes">Yes, clearly</span>
         <div class="prose mt">
           <p>Up to and including ${ttl(bye)}, <a href="${ranked('era=with')}">${M.nA} episodes</a> average <strong>${M.meanA.toFixed(2)}</strong> on IMDb. The <a href="${ranked('era=after')}">${M.nB} after it</a> average <strong>${M.meanB.toFixed(2)}</strong>, a drop of ${(M.meanA - M.meanB).toFixed(2)} points.</p>
-          <p>It isn’t a few big nights doing the work. Take out the ${hours.length} hour-long episodes, ${ttl(bye)} and the final run from ${ttl(finalRun)} on, and it’s still <strong>${C.meanA.toFixed(2)}</strong> against <strong>${C.meanB.toFixed(2)}</strong> over ${C.nA} and ${C.nB} episodes (${pEq(C.p)}).</p>
-          <p>Viewers fall harder, from ${fmt.m(V.meanA)} to ${fmt.m(V.meanB)} an episode. That leaves out ${ttl(sb)}, which aired after the Super Bowl to ${fmt.m(sb.v)}, so it doesn’t flatter the early years.</p>
         </div>
-        <div class="explain"><b>The check.</b> I shuffled the labels “with Michael” and “without” at random ${fmt.int(SHUFFLES)} times and counted how often chance alone made a gap this big. ${permText(F.michaelRatingPerm)} A Welch t-test agrees (${pEq(M.p)}).<br><br><b>The catch.</b> Network TV was losing viewers everywhere by 2011, so not all of the viewer drop is ${charA(D, 'Michael')}.</div>
       </div>
       <div>
-        <div class="card"><h3 class="card-title">IMDb rating, every episode</h3><p class="card-sub">The solid line is a 9-episode moving average, on each side of Michael leaving.</p><div id="f-m1"></div></div>
-        <div class="card mt"><h3 class="card-title">US viewers, millions</h3><p class="card-sub">${ttl(sb)} (${fmt.m(sb.v)}, after the Super Bowl) runs off the top.</p><div id="f-m2"></div></div>
-        <div class="card mt"><h3 class="card-title">But more Michael doesn’t mean a better episode</h3><p class="card-sub">Episodes through ${ttl(bye)}. ${R}${fmt.num(F.michaelShareCorr.r)}, basically flat. He mattered to the show, not to every scene.</p><div id="f-m3"></div></div>
+        <div class="card"><h3 class="card-title">IMDb rating, every episode</h3><div id="f-m1"></div></div>
+        <div class="card mt"><h3 class="card-title">US viewers, millions</h3><div id="f-m2"></div></div>
+        <div class="card mt"><h3 class="card-title">Michael’s share of lines against rating</h3><div id="f-m3"></div></div>
       </div>
     </section>
 
@@ -1000,21 +819,16 @@ export function findings(D) {
         <h2>Do “that’s what she said” episodes rate higher?</h2>
         <span class="verdict">Sort of, then not really</span>
         <div class="prose mt">
-          <p>The line shows up ${fmt.int(F.twssCount)} times in <a href="${here('twss-list')}">${fmt.int(F.twssLines)} lines of the transcript</a>.${multiLine} ${c2('Michael')} says ${twMichael ? fmt.int(twMichael.n) : 0} of them.</p>
-          <p>${cap(nw(F.twssEpisodes))} episodes have it in the transcript. The fan wiki’s list adds ${nw(F.twssWikiOnly)} more that the transcript doesn’t have, so ${F.twssAll.nA} episodes in all.</p>
-          <p>Across the whole show those episodes average <strong>${F.twssAll.meanA.toFixed(2)}</strong> against <strong>${F.twssAll.meanB.toFixed(2)}</strong>, and that gap passes the usual test (${pEq(F.twssAll.p)}).</p>
-          <p>But the joke lives in the Michael years, and the Michael years rated higher anyway. Compare only episodes through ${ttl(bye)} and the gap shrinks to <strong>${(F.twssMichael.meanA - F.twssMichael.meanB).toFixed(2)}</strong>, with ${pEq(F.twssMichael.p)}. That’s the kind of gap random noise makes all the time.</p>
-          <p><a class="link-arrow" href="${searchHref('that’s what she said')}">Search the script for it</a></p>
+          <p>Across the whole show, episodes with the joke average <strong>${F.twssAll.meanA.toFixed(2)}</strong> against <strong>${F.twssAll.meanB.toFixed(2)}</strong> (${pEq(F.twssAll.p)}).</p>
+          <p>Compare only episodes through ${ttl(bye)} and the gap shrinks to <strong>${(F.twssMichael.meanA - F.twssMichael.meanB).toFixed(2)}</strong>, with ${pEq(F.twssMichael.p)}.</p>
         </div>
-        <div class="explain"><b>What a p-value means here.</b> It’s the chance of seeing a gap at least this big if the joke made no difference. Under 0.05 is the usual bar for “probably real”, and ${fmt.p(F.twssMichael.p)} is well over it.<br><br><b>A correction.</b> My <a href="${OLD.h}">2023 version</a> of this test counted every hour-long episode twice.</div>
       </div>
       <div>
         <div class="card"><div class="card-head"><div><h3 class="card-title">Ratings, with and without the joke</h3></div>
           <div class="toggle" id="tw-t" role="group" aria-label="Which episodes"><button type="button" class="on" aria-pressed="true" data-v="all">All episodes</button><button type="button" aria-pressed="false" data-v="m">Michael era only</button></div></div>
-          <div id="f-t1"></div><p class="small muted" id="tw-note"></p></div>
+          <div id="f-t1"></div></div>
         <div class="card mt" id="twss-list" data-sec="The full list">
           <h3 class="card-title">That’s what she said: all of them, with the setups</h3>
-          <p class="card-sub">In air order.</p>
           <div class="tk-chips">
             <span class="chip"><b>${fmt.int(F.twssCount)}</b> times</span>
             <span class="chip"><b>${fmt.int(F.twssLines)}</b> lines</span>
@@ -1022,7 +836,6 @@ export function findings(D) {
             <span class="chip"><b>+${fmt.int(F.twssWikiOnly)}</b> from the fan wiki</span>
           </div>
           <div class="tk-chips tk-who-chips">${F.twssBy.map((t) => { const h = charHref(D, t.k); return `<${h ? `a href="${h}"` : 'span'} class="chip">${dot(t.k)}${esc(t.k)} <b>${t.n}</b></${h ? 'a' : 'span'}>`; }).join('')}</div>
-          <ul class="tk-callouts">${twssCallouts(D, list).map((c) => `<li>${c}</li>`).join('')}</ul>
           <ol class="tk-twss" id="twss-items">${twssItems(D, list)}</ol>
           ${list.length > 8 ? `<button type="button" class="btn ghost mt" id="twss-more">Show all ${fmt.int(list.length)}</button>` : ''}
         </div>
@@ -1035,14 +848,12 @@ export function findings(D) {
         <h2>Are the hour-long episodes better?</h2>
         <span class="verdict yes">Yes, by a lot</span>
         <div class="prose mt">
-          <p><a href="${ranked('hour=1')}">${F.hour.nA} hour-long episodes</a> have one IMDb score each. They average <strong>${F.hour.meanA.toFixed(2)}</strong> against <strong>${F.hour.meanB.toFixed(2)}</strong> for everything else, a gap of ${(F.hour.meanA - F.hour.meanB).toFixed(2)}. On ratings, that’s a bigger gap than <a href="${here('michael')}">Michael leaving</a> (${(M.meanA - M.meanB).toFixed(2)}).</p>
-          <p>Part of it is timing: ${F.hourMichael.nA} of the ${F.hour.nA} aired before ${charA(D, 'Michael')} left, when everything rated higher. Compare only episodes up to ${ttl(bye)} and the hour-longs still come out ${(F.hourMichael.meanA - F.hourMichael.meanB).toFixed(2)} ahead (${pEq(F.hourMichael.p)}).</p>
-          <p>This data can’t tell the extra time apart from the occasion. ${cap(nw(used.size))} of the ${nw(hours.length)} were occasions: ${and(occasions)}.${otherHours.length ? ` The other ${otherHours.length === 1 ? 'one is' : `${nw(otherHours.length)} are`} ${and(otherHours.map(ttl))}${/\.$/.test(otherHours[otherHours.length - 1].t) ? '' : '.'}` : ''}</p>
-          <div class="tk-chips tk-ep-chips">${hours.map((e) => `<a class="chip" href="#/episode/${e.id}">${esc(e.t)} <b>${e.r.toFixed(1)}</b></a>`).join('')}</div>
+          <p><a href="${ranked('hour=1')}">${F.hour.nA} hour-long episodes</a> average <strong>${F.hour.meanA.toFixed(2)}</strong> against <strong>${F.hour.meanB.toFixed(2)}</strong> for everything else (${pEq(F.hour.p)}).</p>
+          <p>Compare only episodes up to ${ttl(bye)} and the hour-longs still come out ${(F.hourMichael.meanA - F.hourMichael.meanB).toFixed(2)} ahead (${pEq(F.hourMichael.p)}).</p>
+          <div class="tk-chips tk-ep-chips">${E.filter((e) => e.hour).map((e) => `<a class="chip" href="#/episode/${e.id}">${esc(e.t)} <b>${e.r.toFixed(1)}</b></a>`).join('')}</div>
         </div>
-        <div class="explain"><b>The check.</b> ${pEq(F.hour.p)}. ${F.hour.nA} episodes is a small group, but the gap is big enough to survive it.</div>
       </div>
-      <div><div class="card"><h3 class="card-title">Hour-long episodes against the rest</h3><p class="card-sub">${part1('Niagara')} and ${part1('The Delivery')} aired as one hour each but are rated as two halves, so they count as half-hours here.</p><div id="f-h1"></div></div></div>
+      <div><div class="card"><h3 class="card-title">Hour-long episodes against the rest</h3><div id="f-h1"></div></div></div>
     </section>
 
     <section class="finding" id="andy" data-sec="Andy">
@@ -1051,30 +862,28 @@ export function findings(D) {
         <h2>Is Andy why the later seasons rated lower?</h2>
         <span class="verdict no">Mostly no</span>
         <div class="prose mt">
-          <p>Across every episode ${charA(D, 'Andy')} is in, the more of the episode he talks, the lower it rated. The correlation is ${R}<strong>${fmt.num(andy.all.r)}</strong>, which is a lot for TV data.</p>
-          <p>But his big episodes are in seasons <a class="tk-n" href="#/season/8">8</a> and <a class="tk-n" href="#/season/9">9</a>, when everything rated lower. Look inside each era separately and it mostly disappears: ${R}${fmt.num(andy.early.r)} in <a href="${ranked('s=1,2,3,4,5,6,7')}">seasons 1 to 7</a>, ${R}${fmt.num(andy.late.r)} in <a href="${ranked('s=8,9')}">8 and 9</a>, and ${andy.early.p >= 0.05 && andy.late.p >= 0.05 ? 'neither passes the test' : 'only one passes the test'}.</p>
-          <p>So Andy talks a lot in a period that rated badly. That’s not the same as Andy making it rate badly.</p>
+          <p>Across every episode ${charA(D, 'Andy')} is in, the more of the episode he talks, the lower it rated: ${R}<strong>${fmt.num(andy.all.r)}</strong>.</p>
+          <p>Inside each era it mostly disappears: ${R}${fmt.num(andy.early.r)} in <a href="${ranked('s=1,2,3,4,5,6,7')}">seasons 1 to 7</a>, ${R}${fmt.num(andy.late.r)} in <a href="${ranked('s=8,9')}">8 and 9</a>.</p>
         </div>
-        <div class="explain"><b>Why this matters.</b> It’s the “that’s what she said” trap the other way round: when two things both depend on the era, they look related even when they aren’t.</div>
       </div>
-      <div><div class="card"><h3 class="card-title">Andy’s share of the lines against the rating</h3><p class="card-sub">The line fits all of them together.</p>
+      <div><div class="card"><h3 class="card-title">Andy’s share of the lines against the rating</h3>
         <div class="legend"><span><i class="ring" style="background:var(--accent)"></i>Seasons 1 to 7</span><span><i class="ring" style="background:var(--ink-3)"></i>Seasons 8 and 9</span></div><div id="f-a1"></div></div></div>
     </section>
 
     <section class="finding" id="more" data-sec="What doesn’t matter">
       <div class="sticky-col">
         <p class="fnum">Five</p>
-        <h2>Things that don’t matter.</h2>
+        <h2>What doesn’t matter</h2>
         <span class="verdict">No effect</span>
         <div class="prose mt"><p>${fiveLine}</p></div>
       </div>
       <div class="grid g2">
-        <div class="card"><h3 class="card-title">Holiday episodes</h3><p class="card-sub">Christmas, Halloween, Valentine’s, Diwali, St. Patrick’s.</p><div class="stat-value">${fmt.signed(F.holiday.meanA - F.holiday.meanB)}</div>
-          <p class="small muted">${F.holiday.nA} episodes, ${pEq(F.holiday.p)}. If anything a shade lower, and well inside the noise.</p>
+        <div class="card"><h3 class="card-title">Holiday episodes</h3><div class="stat-value">${fmt.signed(F.holiday.meanA - F.holiday.meanB)}</div>
+          <p class="small muted">${F.holiday.nA} episodes, ${pEq(F.holiday.p)}.</p>
           <details class="tk-more"><summary>Which ${F.holiday.nA}</summary><p class="small">${holidays.map((e) => `<a href="#/episode/${e.id}">${esc(e.t)}</a>`).join(' · ')}</p></details></div>
-        <div class="card"><h3 class="card-title">Longer scripts</h3><p class="card-sub">Lines per episode against rating, half-hours only.</p><div class="stat-value">${R}${fmt.num(F.linesCorr.r)}</div><p class="small muted">${pEq(F.linesCorr.p)}. A busier script isn’t a better one.</p></div>
-        <div class="card"><h3 class="card-title">Bigger casts</h3><p class="card-sub">Different speakers per half-hour against rating.</p><div class="stat-value">${R}${fmt.num(F.speakersCorr.r)}</div><p class="small muted">${pEq(F.speakersCorr.p)}, and that’s the era. Half-hours through ${ttl(bye)} have ${fmt.dec(mean(castA, (e) => e.speakers))} speakers on average and rate ${mean(castA, (e) => e.r).toFixed(2)}. After it, ${fmt.dec(mean(castB, (e) => e.speakers))} speakers and ${mean(castB, (e) => e.r).toFixed(2)}. Inside each season it’s ${R}${fmt.num(F.speakersWithin.r)} (${pEq(F.speakersWithin.p)}), which is nothing.</p></div>
-        <div class="card"><h3 class="card-title">Michael’s share of lines</h3><p class="card-sub">Through ${ttl(bye)}.</p><div class="stat-value">${R}${fmt.num(F.michaelShareCorr.r)}</div><p class="small muted">${pEq(F.michaelShareCorr.p)}. <a href="${here('michael')}">See finding one</a>.</p></div>
+        <div class="card"><h3 class="card-title">Longer scripts</h3><div class="stat-value">${R}${fmt.num(F.linesCorr.r)}</div><p class="small muted">${pEq(F.linesCorr.p)}.</p></div>
+        <div class="card"><h3 class="card-title">Bigger casts</h3><div class="stat-value">${R}${fmt.num(F.speakersCorr.r)}</div><p class="small muted">${pEq(F.speakersCorr.p)}. Inside each season it’s ${R}${fmt.num(F.speakersWithin.r)} (${pEq(F.speakersWithin.p)}).</p></div>
+        <div class="card"><h3 class="card-title">Michael’s share of lines</h3><div class="stat-value">${R}${fmt.num(F.michaelShareCorr.r)}</div><p class="small muted">${pEq(F.michaelShareCorr.p)}.</p></div>
       </div>
     </section>
     </div>`,
@@ -1090,13 +899,11 @@ export function findings(D) {
       const flag = (e) => e.twss > 0 || e.twssWiki;
       const drawT = (v) => {
         const pool = v === 'm' ? E.filter((e) => e.id <= F.goodbye) : E;
-        const res = v === 'm' ? F.twssMichael : F.twssAll;
         const el = $('#f-t1');
         if (!el) return;
         el.replaceWith(Object.assign(document.createElement('div'), { id: 'f-t1' }));
         strip($('#f-t1'), { groups: [{ name: 'With the joke', color: 'var(--c-dwight)', values: pool.filter(flag) }, { name: 'Without', color: 'var(--ink-3)', values: pool.filter((e) => !flag(e)) }], label: 'Ratings with and without the joke' });
         requestAnimationFrame(() => $('#f-t1')?.classList.add('go'));
-        $('#tw-note').textContent = `Gap ${fmt.signed(res.meanA - res.meanB)}, ${pEq(res.p)}. ${res.p < 0.05 ? 'Passes the usual test.' : 'Does not pass the usual test.'}`;
       };
       $$('#tw-t button').forEach((b) => b.addEventListener('click', () => {
         $$('#tw-t button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
