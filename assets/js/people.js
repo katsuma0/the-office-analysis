@@ -205,8 +205,7 @@ export function characters(D) {
     title: CHARS.name,
     html: `
     <section class="wrap page-head">
-      <p class="eyebrow">${esc(CHARS.name)}</p>
-      <h1>Everyone with <em>a desk.</em></h1>
+      <h1>${esc(CHARS.name)}</h1>
     </section>
     <section class="wrap">${badges(D, D.byLines)}</section>
     <section class="section wrap">
@@ -718,8 +717,7 @@ export function crew(D) {
     title: CREW.name,
     html: `
     <section class="wrap page-head">
-      <p class="eyebrow">${esc(CREW.name)}</p>
-      <h1>Who made <em>the good ones.</em></h1>
+      <h1>${esc(CREW.name)}</h1>
     </section>
     <section class="wrap" id="ratings" data-sec="Ratings">
       <div class="card rv">

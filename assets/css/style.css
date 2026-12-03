@@ -509,9 +509,7 @@ a.hbar:hover .hn { text-decoration: underline; text-underline-offset: 3px; }
 .matrix-wrap { position: relative; }
 @media (max-width: 620px) {
   .matrix-wrap::after { content: ""; position: absolute; top: 0; right: -4px; bottom: 0; width: 36px; pointer-events: none; background: linear-gradient(90deg, transparent, var(--surface)); }
-  .matrix-hint { display: block !important; }
 }
-.matrix-hint { display: none; font-size: 12px; color: var(--ink-3); margin: 0 0 8px; }
 .chart text.cell-n { fill: #fff; font-weight: 650; pointer-events: none; }
 .matrix svg { min-width: 560px; }
 .matrix .cell { stroke: var(--surface); stroke-width: 2; cursor: pointer; transition: opacity .2s; }
@@ -557,8 +555,6 @@ details.tv .table-wrap { margin-top: 10px; max-height: 360px; overflow: auto; }
 .finding .verdict.no::before { background: var(--bad); }
 .finding .sticky-col { position: sticky; top: 90px; }
 @media (max-width: 900px) { .finding { grid-template-columns: minmax(0, 1fr); } .finding .sticky-col { position: static; } }
-.explain { margin-top: 18px; padding: 16px 18px; border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 10px 10px 0; font-size: 14.5px; color: var(--ink-2); line-height: 1.6; }
-.explain b { color: var(--ink); }
 .toggle { display: inline-flex; background: var(--bg-2); border-radius: 999px; padding: 3px; gap: 2px; }
 .toggle button { border: 0; background: transparent; padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--ink-3); cursor: pointer; transition: background .2s, color .2s; }
 .toggle button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
@@ -656,44 +652,6 @@ a.word:hover small { color: var(--accent); }
 .skyline-cap .pg-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 .skyline-cap a:not(.pg-link) { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
 
-/* ---------------------------------------------------------------- home: aired this week */
-
-.tw .section-head { margin-bottom: 20px; }
-.tw-sub { margin: 0; max-width: 42ch; }
-.tw-grid { display: grid; gap: 18px; align-items: start; }
-.tw-grid.has-theme { grid-template-columns: minmax(0, 1fr) minmax(240px, 340px); }
-.tw-rail { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; }
-.tw-card {
-  display: flex; flex-direction: column; gap: 4px; text-decoration: none; min-width: 0;
-  background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px 14px;
-  box-shadow: var(--shadow); transition: transform .3s var(--spring), box-shadow .3s, border-color .3s;
-}
-.tw-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: var(--line-2); }
-.tw-when { align-self: flex-start; font: 600 11px/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); background: var(--accent-soft); padding: 4px 8px; border-radius: 999px; margin-bottom: 6px; }
-.tw-when.now { background: var(--note); color: var(--note-ink); }
-.tw-t { font: 500 19px/1.2 var(--serif); letter-spacing: -.015em; color: var(--ink); text-wrap: balance; }
-.tw-m { font-size: 12.5px; color: var(--ink-3); }
-.tw-y { font-size: 13px; color: var(--ink-2); font-weight: 500; }
-.tw-n { display: flex; gap: 10px; align-items: center; font-size: 12.5px; color: var(--ink-3); margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); }
-.tw-none { margin: 0 0 12px; }
-.tw-theme { transform: rotate(.8deg); padding: 18px 20px; }
-.tw-theme p { margin: 0 0 10px; }
-.tw-theme ol { margin: 0; padding-left: 22px; }
-.tw-theme li { padding: 3px 0; }
-.tw-theme li a { font-weight: 700; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--note-ink) 35%, transparent); text-underline-offset: 3px; }
-.tw-theme li span { font-size: 12.5px; opacity: .8; margin-left: 8px; white-space: nowrap; }
-@media (max-width: 860px) {
-  .tw-grid.has-theme { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 620px) {
-  /* A swipeable rail on phones, like the season cards. */
-  .tw-rail { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 74%; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--pad); padding: 4px var(--pad) 14px; margin: 0 calc(-1 * var(--pad)); scrollbar-width: none; }
-  .tw-rail::-webkit-scrollbar { display: none; }
-  .tw-rail .tw-card { scroll-snap-align: start; }
-  .tw-rail:has(> :only-child) { grid-auto-columns: 100%; }
-  .tw-theme { transform: rotate(-.6deg); }
-}
-
 /* ---------------------------------------------------------------- home: play */
 
 .play-card { border-top: 4px solid var(--accent); }
@@ -708,11 +666,8 @@ a.word:hover small { color: var(--accent); }
   .play-card .big { font-size: 46px; }
 }
 
-/* ---------------------------------------------------------------- home: nugget, people */
+/* ---------------------------------------------------------------- home: people */
 
-.home-nugget-row { align-items: center; }
-.home-nugget a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent); }
-.home-note { max-width: 460px; justify-self: center; }
 @media (max-width: 620px) {
   /* Twelve badges become one swipeable row instead of six screens of scrolling. */
   .badge-rail .badges { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 42%; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--pad); padding: 6px var(--pad) 16px; margin: 0 calc(-1 * var(--pad)); scrollbar-width: none; }
@@ -722,9 +677,8 @@ a.word:hover small { color: var(--accent); }
 
 /* ---------------------------------------------------------------- seasons */
 
-.sp-note { margin-bottom: 0; line-height: 1.55; }
-.sp-note a, .bw a, .card .small a { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
-.sp-note a:hover, .bw a:hover, .card .small a:hover { text-decoration-color: currentColor; }
+.bw a, .card .small a { text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; }
+.bw a:hover, .card .small a:hover { text-decoration-color: currentColor; }
 .card-head .link-arrow.small { font-size: 13.5px; }
 
 /* One season: best and worst, with ties. */
@@ -734,7 +688,6 @@ a.word:hover small { color: var(--accent); }
 
 /* ---------------------------------------------------------------- every episode, ranked */
 
-.rk-sub { max-width: 66ch; margin: 14px 0 0; }
 .rk-controls { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; }
 .rk-row { display: flex; gap: 10px 12px; align-items: center; flex-wrap: wrap; min-width: 0; }
 .rk-label { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); width: 82px; flex-shrink: 0; }
@@ -768,7 +721,6 @@ a.word:hover small { color: var(--accent); }
 /* ---------------------------------------------------------------- one episode */
 
 .ep-eyebrow { flex-wrap: wrap; row-gap: 6px; }
-.ep-orig { text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 13px; color: var(--ink-3); }
 
 .ep-facts { list-style: none; margin: 18px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; font-size: 13.5px; color: var(--ink-2); }
 .ep-facts li { display: flex; gap: 8px; align-items: baseline; }
@@ -814,9 +766,6 @@ a.word:hover small { color: var(--accent); }
 
 /* ---------------------------------------------------------------- shared bits */
 
-.punch { font: 500 17px/1.45 var(--serif); letter-spacing: -.01em; color: var(--ink); margin: 0 0 16px; text-wrap: pretty; }
-.punch.mt { margin: 16px 0 0; }
-
 a.word { text-decoration: none; transition: background .2s, transform .25s var(--spring); }
 a.word:hover, a.word:focus-visible { background: var(--accent-soft); transform: translateY(-2px); }
 
@@ -855,8 +804,6 @@ a.word:hover, a.word:focus-visible { background: var(--accent-soft); transform: 
 .chart.drawn .att-row { animation: none; clip-path: none; }
 @keyframes att-in { to { clip-path: inset(0 0 0 0); } }
 
-.att-hint { display: none; font-size: 12px; color: var(--ink-3); margin: -8px 0 10px; }
-.att-card:has(.att.scrolls) .att-hint { display: block; }
 .att.scrolls:not(.at-end) .att-scroll { mask-image: linear-gradient(90deg, #000 88%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); }
 .att-key .att-ramp { background: linear-gradient(90deg, color-mix(in srgb, var(--c-michael) 42%, transparent), var(--c-michael)); }
 .att-key .att-sw0 { background: var(--bg-2); border: 1px solid var(--line-2); }
@@ -884,7 +831,6 @@ a.word:hover, a.word:focus-visible { background: var(--accent-soft); transform: 
 .fl-q::before { content: "“"; color: var(--cc, var(--accent)); }
 .fl-q::after { content: "”"; color: var(--cc, var(--accent)); }
 .fl-meta { font-size: 13px; color: var(--ink-3); margin: 12px 0 0; }
-.fl-note { font-size: 12.5px; color: var(--ink-3); margin: 8px 0 0; line-height: 1.45; font-style: italic; }
 .fl-seen { margin: 0; font: 500 26px/1.15 var(--serif); letter-spacing: -.02em; }
 .fl-seen a { text-decoration: none; }
 .fl-seen a:hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -950,7 +896,6 @@ a.word:hover, a.word:focus-visible { background: var(--accent-soft); transform: 
 .face-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .face-n { font: 500 22px/1.15 var(--serif); letter-spacing: -.02em; }
 .face-c { font-size: 12px; color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.face-b { font: 400 14.5px/1.45 var(--mono); color: var(--ink-2); margin: 8px 0 0; }
 .face-m { font-size: 12.5px; color: var(--ink-3); margin: 8px 0 0; line-height: 1.45; }
 .face-track { position: relative; height: 22px; margin: 12px 0 2px; }
 .face-track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: var(--bg-2); border-radius: 2px; }
@@ -1022,7 +967,6 @@ a.word:hover, a.word:focus-visible { background: var(--accent-soft); transform: 
 /* Dialogue, Findings and About (talk.js). Everything here is prefixed tk- so it can't collide with other parts. */
 
 .tk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.tk-head-note { max-width: 40ch; margin: 0; }
 
 /* ---------------------------------------------------------------- search */
 
@@ -1075,7 +1019,6 @@ button.tk-line:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .tk-who .dot { margin-right: 6px; vertical-align: 0; }
 .tk-who a, .tk-note a { color: inherit; text-underline-offset: 2px; }
 .tk-note { margin: 0; font-size: 12.5px; color: var(--ink-3); line-height: 1.45; }
-.tk-try { color: var(--accent); font-weight: 600; }
 .tk-stamp {
   position: absolute; top: 7px; right: 10px; pointer-events: none;
   font: 700 11px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap;
@@ -1128,12 +1071,11 @@ button.tk-line:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .tk-spark i:nth-child(2) { transition-delay: .03s } .tk-spark i:nth-child(3) { transition-delay: .06s } .tk-spark i:nth-child(4) { transition-delay: .09s }
 .tk-spark i:nth-child(5) { transition-delay: .12s } .tk-spark i:nth-child(6) { transition-delay: .15s } .tk-spark i:nth-child(7) { transition-delay: .18s }
 .tk-spark i:nth-child(8) { transition-delay: .21s } .tk-spark i:nth-child(9) { transition-delay: .24s }
-.tk-nnote { font-size: 12px; color: var(--ink-2); }
 @media (max-width: 520px) {
   .tk-nicks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .tk-nick { padding: 16px 12px 12px; }
   .tk-nn { font-size: 24px; }
-  .tk-nc, .tk-nnote, .tk-nwho { font-size: 12px; }
+  .tk-nc, .tk-nwho { font-size: 12px; }
 }
 
 /* ---------------------------------------------------------------- conversation */
@@ -1174,10 +1116,6 @@ button.tk-line:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .tk-ep-chips { margin-top: 14px; }
 .tk-ep-chips a.chip { text-decoration: none; font-size: 12.5px; transition: background .2s; }
 .tk-ep-chips a.chip:hover { background: var(--line); color: var(--ink); }
-.tk-callouts { list-style: none; margin: 14px 0 6px; padding: 14px 16px; display: grid; gap: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; }
-.tk-callouts li { position: relative; padding-left: 18px; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
-.tk-callouts li::before { content: ""; position: absolute; left: 2px; top: .55em; width: 7px; height: 7px; border-radius: 2px; background: var(--note); box-shadow: 0 0 0 1px color-mix(in srgb, var(--note-ink) 25%, transparent); rotate: 45deg; }
-.tk-callouts a { color: inherit; }
 
 .tk-twss { list-style: none; margin: 8px 0 0; padding: 0; }
 .tk-twss:not(.all) .tk-extra { display: none; }
@@ -1619,8 +1557,6 @@ button.tk-line:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .dn-card.dn-target.in { animation: dn-glow 1.4s var(--ease) .5s 2; }
 @keyframes dn-glow { 50% { box-shadow: 0 0 0 5px rgb(242 201 78 / 55%), var(--shadow-lg); } }
 
-.dn-note { font-size: 13px; color: var(--ink-3); max-width: 72ch; margin: 24px 0 0; line-height: 1.6; }
-
 /* ---------------------------------------------------------------- the real ones */
 
 .dr-grid { align-items: start; }
@@ -1652,8 +1588,6 @@ button.tk-line:focus-visible { outline: 2px solid var(--accent); outline-offset:
 
 /* ---------------------------------------------------------------- couples: chips */
 
-.cp-named { margin: 14px 0 0; }
-.cp-named a { color: var(--ink-2); text-underline-offset: 3px; }
 .cp-chips { display: flex; flex-wrap: wrap; gap: 16px 30px; margin: 0 0 26px; scroll-margin-top: 90px; }
 .cp-group { min-width: 0; }
 .cp-glabel { margin: 0 0 8px; font: 600 11.5px/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); }
@@ -1676,8 +1610,6 @@ button.tk-line:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .cp-enter .cp-hero-t { animation: rise .55s var(--ease) .05s both; }
 .cp-title { font-size: clamp(34px, 5.4vw, 60px); line-height: 1; }
 .cp-amp { font-style: italic; font-weight: 400; color: var(--accent); }
-.cp-blurb { margin: 10px 0 0; color: var(--ink-2); font-size: clamp(15px, 1.6vw, 17px); line-height: 1.5; max-width: 54ch; text-wrap: pretty; }
-.cp-blurb a { color: var(--ink); text-underline-offset: 3px; text-decoration-color: var(--line-2); }
 .cp-pages { display: flex; gap: 6px 18px; flex-wrap: wrap; margin: 10px 0 0; }
 .cp-pages .link-arrow { font-size: 13.5px; }
 @media (max-width: 520px) {
@@ -1711,8 +1643,6 @@ button.tk-line:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .cp-run.script .sp { font-size: 11.5px; }
 .cp-gap { text-align: center; padding: 9px 0; border-top: 1px dashed var(--line); font: 500 12px var(--sans); color: var(--ink-3); }
 .cp-gap span { background: var(--bg-2); padding: 3px 10px; border-radius: 999px; }
-.cp-fine { font-size: 12.5px; color: var(--ink-3); margin: 12px 0 0; line-height: 1.5; }
-.cp-fine a { color: var(--ink-2); text-underline-offset: 3px; }
 @media (max-width: 560px) { .cp-run.script .ln { grid-template-columns: minmax(0, 1fr); gap: 1px; } }
 
 /* ---------------------------------------------------------------- couples: side by side */
@@ -1749,8 +1679,6 @@ button.tk-line:focus-visible { outline: 2px solid var(--accent); outline-offset:
 .cp-fl b { text-align: right; }
 .cp-fn { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; font-size: 13px; }
 @media (max-width: 420px) { .cp-frow { grid-template-columns: minmax(0, 1fr) 118px minmax(0, 1fr); gap: 6px; } .cp-fn { font-size: 12.5px; } .cp-frow b { font-size: 12px; } }
-
-.cp-caveat { font-size: 13.5px; color: var(--ink-3); max-width: 74ch; margin: 22px 0 0; line-height: 1.6; }
 
 /* Keyboard: the charts take focus as a whole; the arrow keys mark one column or cell at a time. */
 .cp-mirror:focus-visible, .cp-strip:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 6px; }
@@ -1869,7 +1797,7 @@ button.tk-line:focus-visible { outline: 2px solid var(--accent); outline-offset:
 
 /* Rails that scroll sideways scroll only sideways. overflow-x: auto quietly makes overflow-y auto too, so a card's
    shadow or hover lift was enough to let a rail slide up and down under a thumb. */
-.pills.scroll, .season-rail, .matrix, .table-wrap, .tw-rail, .play-grid, .badge-rail .badges, .rk-row .toggle, .att-scroll, .tk-phr {
+.pills.scroll, .season-rail, .matrix, .table-wrap, .play-grid, .badge-rail .badges, .rk-row .toggle, .att-scroll, .tk-phr {
   overflow-y: hidden; overscroll-behavior-x: contain;
 }
 details.tv .table-wrap { overflow-y: auto; }
@@ -2003,12 +1931,11 @@ body { padding-top: 63px; }
    Stat notes, card subtitles, ledes and legends now name seasons, episodes and people. They get the quiet
    underline the site already uses in .sp-note and .ep-facts. :where() keeps these at the weight of a bare "a",
    so they are only a default: any rule that names its own class (the people pages have several) still wins. */
-:where(.lede, .stat-note, .stat-label, .card-sub, .card-title, .legend, .home-note) a {
+:where(.lede, .stat-note, .stat-label, .card-sub, .card-title, .legend) a {
   text-decoration: underline; text-decoration-thickness: 1px; text-decoration-color: var(--line-2); text-underline-offset: 3px;
 }
 :where(.lede) a { text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
-:where(.home-note) a { text-decoration-color: color-mix(in srgb, var(--note-ink) 35%, transparent); }
-:where(.lede, .stat-note, .stat-label, .card-sub, .card-title, .legend, .home-note) a:hover { text-decoration-color: currentColor; }
+:where(.lede, .stat-note, .stat-label, .card-sub, .card-title, .legend) a:hover { text-decoration-color: currentColor; }
 /* A stat whose label is the way in to the finding about it. */
 .stat-label a { display: inline-block; padding: 10px 0; margin: -10px 0; }
 .stat-label a::after { content: " →"; }
@@ -2040,7 +1967,6 @@ body { padding-top: 63px; }
 .dir-row:hover::after { transform: translateX(3px); color: var(--ink); }
 .dir-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 6px; }
 .dir-n { grid-column: 1; font-weight: 600; font-size: 15.5px; line-height: 1.3; letter-spacing: -.01em; color: var(--ink); }
-.dir-s { grid-column: 1; font-size: 13px; line-height: 1.35; color: var(--ink-3); }
 @media (max-width: 760px) {
   .dir-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .dir-h { padding: 14px 16px 11px; }
@@ -2080,7 +2006,6 @@ body { padding-top: 63px; }
   .find-grid .teaser .big { grid-column: 1; grid-row: 1 / span 2; font-size: 31px; letter-spacing: -.035em; }
   .find-grid .teaser .link-arrow { grid-column: 2; grid-row: 1; margin: 0; padding: 0; font-size: 15px; align-self: end; }
   .find-grid .teaser p { grid-column: 2; grid-row: 2; font-size: 13.5px; line-height: 1.4; align-self: start; }
-  .find-grid .tz-more { display: none; }
 }
 
 /* ---------------------------------------------------------------- episode rows (epRow)
@@ -2362,11 +2287,10 @@ a.cp-row, a.cp-frow { text-decoration: none; min-height: 40px; }
 
 /* Names inside sentences that are now links (actor, episode titles, seasons, other characters). The sentence is
    muted, so the link is a step darker with a quiet underline, the way the notes under the charts already do it. */
-.char-hero .actor a, .pp-stats .stat-note a, .att-card .card-sub a, .eyebrow .pp-eb a, .pp-prose a, .punch a, .face-b a, .creed-index a {
+.char-hero .actor a, .pp-stats .stat-note a, .att-card .card-sub a, .eyebrow .pp-eb a, .creed-index a {
   color: var(--ink-2); text-decoration: underline; text-decoration-color: var(--line-2); text-decoration-thickness: 1px; text-underline-offset: 3px;
 }
-.pp-prose a, .punch a { color: inherit; }
-.char-hero .actor a:hover, .pp-stats .stat-note a:hover, .att-card .card-sub a:hover, .eyebrow .pp-eb a:hover, .pp-prose a:hover, .punch a:hover, .face-b a:hover, .creed-index a:hover {
+.char-hero .actor a:hover, .pp-stats .stat-note a:hover, .att-card .card-sub a:hover, .eyebrow .pp-eb a:hover, .creed-index a:hover {
   color: var(--ink); text-decoration-color: currentColor;
 }
 /* A little more to hit on the small ones. Vertical padding on inline text doesn't move the lines. */
@@ -2375,8 +2299,6 @@ a.cp-row, a.cp-frow { text-decoration: none; min-height: 40px; }
    link sit in one span. On a phone it wraps to two lines, which need more than the eyebrow's line-height of 1;
    the margin gives the extra back, so a one-line eyebrow is exactly as tall as before. */
 .eyebrow .pp-eb { line-height: 1.5; margin: -3px 0; }
-.sticky-note.pp-note a { text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
-.sticky-note.pp-note a:hover { text-decoration-color: currentColor; }
 
 /* Character page: "All 139 Michael episodes, ranked" under the five biggest. */
 .pp-all { margin: 16px 0 0; }
