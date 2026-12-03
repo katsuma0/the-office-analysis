@@ -3,21 +3,14 @@
 // in this browser.
 
 import { $, $$, esc, fmt, slug, color, epCode, hbars, arrow } from './ui.js';
-import { round, PAGE, hubLink, crumbs } from './quiz.js';
-import { make, TYPES, TYPE, LEVELS, POINTS, STREAK, award, rankOf, available } from './qgen.js';
+import { round, PAGE, backLink, todayScore } from './quiz.js';
+import { make, TYPES, TYPE, LEVELS, STREAK, award, rankOf, available } from './qgen.js';
 
 const KEY = 'quiz-ledger';
 const SEEN_CAP = 600;
 const LEVEL_NAME = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
-const MIXED = { id: 'mixed', name: 'Mixed Bag', blurb: 'Every kind of question, dealt at random.' };
-const GROUPS = [
-  { id: 'script', name: 'From the script' },
-  { id: 'show', name: 'The show' },
-  { id: 'scenes', name: 'Behind the scenes' },
-];
+const MIXED = { id: 'mixed', name: 'Mixed Bag' };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
-const WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen'];
-const words = (n) => WORDS[n] ?? fmt.int(n);
 
 // ---------------------------------------------------------------- the question bank
 
@@ -45,39 +38,8 @@ function keep() {
 }
 const cell = (L, type, level) => (L.t[type] ??= {})[level] ??= { pts: 0, right: 0, played: 0, best: 0 };
 const peek = (L, type, level) => L.t[type]?.[level] || { pts: 0, right: 0, played: 0, best: 0 };
-const sum = (cells) => cells.reduce((a, c) => ({ pts: a.pts + c.pts, right: a.right + c.right, played: a.played + c.played, best: Math.max(a.best, c.best) }), { pts: 0, right: 0, played: 0, best: 0 });
 const allTypes = [...TYPES.map((t) => t.id), MIXED.id];
-const total = (L) => sum(allTypes.flatMap((t) => LEVELS.map((l) => peek(L, t, l)))).pts;
-const typeTotal = (L, t) => sum(LEVELS.map((l) => peek(L, t, l)));
-const levelTotal = (L, l) => sum(allTypes.map((t) => peek(L, t, l)));
-
-// ---------------------------------------------------------------- shared bits
-
-const bucks = (n) => `${fmt.int(n)} Schrute ${n === 1 ? 'Buck' : 'Bucks'}`;
-const name = (id) => (id === MIXED.id ? MIXED.name : TYPE[id].name);
-
-function rankHtml(L, { compact = false } = {}) {
-  const t = total(L);
-  const r = rankOf(t);
-  const pct = r.next ? ((t - r.at) / (r.next.at - r.at)) * 100 : 100;
-  return `<div class="eq-rank${compact ? ' sm' : ''}">
-    <p class="qz-kicker">Your title</p>
-    <p class="eq-rank-t">${esc(r.title)}</p>
-    ${compact ? '' : `<p class="eq-rank-l">${esc(r.line)}</p>`}
-    <div class="eq-meter" role="img" aria-label="${r.next ? `${fmt.int(r.next.at - t)} more to ${r.next.title}` : 'Top of the ladder'}"><span style="width:${pct.toFixed(1)}%"></span></div>
-    <p class="eq-rank-n"><b>${bucks(t)}</b>${r.next ? `<span>${fmt.int(r.next.at - t)} to ${esc(r.next.title)}</span>` : '<span>Top of the ladder</span>'}</p>
-  </div>`;
-}
-
-// Three dots, as many filled as the level, so a card says what a tap starts once the picker is off screen.
-const levelTag = (level, pop = false) => `<span class="eq-tag${pop ? ' pop' : ''}"><span class="eq-tag-d" aria-hidden="true">${LEVELS.map((l, i) => `<i${i <= LEVELS.indexOf(level) ? ' class="on"' : ''}></i>`).join('')}</span>${LEVEL_NAME[level]}</span>`;
-
-const levelPills = (type, level, here = false) => `<div class="eq-levels" role="group" aria-label="Difficulty">${LEVELS.map((l) => {
-  const on = l === level;
-  return here
-    ? `<a class="eq-level${on ? ' on' : ''}" href="#/quiz/${type}/${l}"${on ? ' aria-current="page"' : ''}><b>${LEVEL_NAME[l]}</b><small>${POINTS[l]} ${POINTS[l] === 1 ? 'buck' : 'bucks'} each</small></a>`
-    : `<button type="button" class="eq-level${on ? ' on' : ''}" data-level="${l}" aria-pressed="${on}"><b>${LEVEL_NAME[l]}</b><small>${POINTS[l]} ${POINTS[l] === 1 ? 'buck' : 'bucks'} each</small></button>`;
-}).join('')}</div>`;
+const total = (L) => allTypes.reduce((a, t) => a + LEVELS.reduce((b, l) => b + peek(L, t, l).pts, 0), 0);
 
 // ---------------------------------------------------------------- the hub
 
@@ -94,33 +56,15 @@ export function hub(D) {
     L.level = asked;
     keep();
   }
+  let level = LEVELS.includes(L.level) ? L.level : 'easy';
+  const done = todayScore();
+  const tile = (t) => `<a class="eq-tile${t.id === MIXED.id ? ' mix' : ''}" href="#/quiz/${t.id}/${level}" data-type="${t.id}">${esc(t.name)}</a>`;
   const html = `
-  <section class="wrap page-head qz-top">
-    <p class="eyebrow">Quiz night</p>
-    <h1>Play until <em>it’s dark out.</em></h1>
-    <p class="lede">${words(TYPES.length)} kinds of question, three difficulties, and no last question. Every right answer pays Schrute Bucks, and they add up in this browser for good. Five right in a row and each answer pays double until you miss.</p>
-  </section>
-  <section class="wrap">
-    <div class="eq-top-grid">
-      <div class="card rv eq-rank-card" id="eq-rank"></div>
-      <a class="card rv eq-daily" href="#/quiz/daily" style="--d:.06s">
-        <p class="qz-kicker">Every day</p>
-        <h3 class="card-title">${esc(PAGE.daily.name)}</h3>
-        <p class="card-sub">Who Said It? with five lines, the same five for everyone, new ones at midnight. Plus Name That Episode, ten rounds a game.</p>
-        <span class="link-arrow">Play today’s</span>
-      </a>
-    </div>
-  </section>
-  <section class="section wrap" aria-labelledby="eq-pick-h">
-    <div class="eq-pick-head" id="difficulty" data-sec="Difficulty">
-      <h2 class="eq-h" id="eq-pick-h">Pick a difficulty, then a game</h2>
-      <div id="eq-levels"></div>
-    </div>
-    <div id="eq-games"></div>
-  </section>
-  <section class="section wrap" id="ledger" aria-labelledby="eq-ledger-h"${total(L) > 0 ? ' data-sec="Ledger"' : ''}>
-    <h2 class="eq-h" id="eq-ledger-h">The ledger</h2>
-    <p class="card-sub">Schrute Bucks by game and difficulty. It lives in this browser, so clearing your history clears it too.</p>
+  <section class="wrap eq-hub">
+    <h1 class="eq-hub-h">${esc(PAGE.quiz.name)}</h1>
+    <a class="eq-today" href="${PAGE.daily.h}"><span>${esc(PAGE.daily.name)}</span>${done == null ? arrow : `<b>${done}/5</b>`}</a>
+    <div class="eq-pick" role="group" aria-label="Difficulty">${LEVELS.map((l) => `<button type="button" data-level="${l}" aria-pressed="${l === level}">${LEVEL_NAME[l]}</button>`).join('')}</div>
+    <nav class="eq-tiles" aria-label="Games">${[MIXED, ...TYPES].map(tile).join('')}</nav>
     <div id="eq-ledger"></div>
   </section>`;
 
@@ -128,70 +72,50 @@ export function hub(D) {
     title: PAGE.quiz.name,
     html,
     after(root) {
-      let level = LEVELS.includes(L.level) ? L.level : 'easy';
-      const draw = (pop = false) => {
-        $('#eq-rank', root).innerHTML = rankHtml(L);
-        $('#eq-levels', root).innerHTML = levelPills('', level);
-        $$('#eq-levels [data-level]', root).forEach((b) => b.addEventListener('click', () => {
-          if (b.dataset.level === level) return;
-          level = b.dataset.level;
-          L.level = level;
-          keep();
-          // The address says the level too, so it can be shared and Back comes back to it. Replaced, not pushed:
-          // three taps on the picker shouldn't cost three presses of Back. Safari rations replaceState.
-          try { history.replaceState(history.state, '', `#/quiz@${level}`); } catch (err) { /* the level is still kept in the ledger */ }
-          draw(true);
-          $(`#eq-levels [data-level="${level}"]`, root)?.focus();
-        }));
-        const card = (t, big = false) => {
-          const c = peek(L, t.id, level);
-          const all = typeTotal(L, t.id);
-          return `<a class="eq-game${big ? ' big' : ''}" href="#/quiz/${t.id}/${level}">
-            ${levelTag(level, pop)}
-            <span class="eq-game-t">${esc(t.name)}</span>
-            <span class="eq-game-b">${esc(t.blurb)}</span>
-            <span class="eq-game-s">${c.played ? `<b>${bucks(c.pts)}</b> on ${LEVEL_NAME[level].toLowerCase()} · ${fmt.int(c.right)} of ${fmt.int(c.played)} right` : all.played ? `${bucks(all.pts)} so far, none on ${LEVEL_NAME[level].toLowerCase()}` : 'Not played yet'}</span>
-            <span class="eq-go" aria-hidden="true">${arrow}</span>
-          </a>`;
-        };
-        $('#eq-games', root).innerHTML = `${card(MIXED, true)}
-          ${GROUPS.map((g) => `<h3 class="eq-g" id="games-${g.id}" data-sec="${esc(g.name)}">${esc(g.name)}</h3><div class="eq-games">${TYPES.filter((t) => t.group === g.id).map((t) => card(t)).join('')}</div>`).join('')}`;
-        $('#eq-ledger', root).innerHTML = ledgerHtml(L);
-        // An empty ledger is two lines at the foot of the page, not a section worth a jump.
-        $('#ledger', root).toggleAttribute('data-sec', total(L) > 0);
-        if (total(L) > 0) $('#ledger', root).dataset.sec = 'Ledger';
+      const setLevel = (l) => {
+        level = l;
+        L.level = l;
+        keep();
+        // The address says the level too, so it can be shared and Back comes back to it. Replaced, not pushed:
+        // three taps on the picker shouldn't cost three presses of Back. Safari rations replaceState.
+        try { history.replaceState(history.state, '', `#/quiz@${l}`); } catch (err) { /* the level is still kept in the ledger */ }
+        $$('.eq-pick [data-level]', root).forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.level === l)));
+        $$('.eq-tiles [data-type], .eq-ledger [data-type]', root).forEach((a) => { a.href = `#/quiz/${a.dataset.type}/${l}`; });
+      };
+      $$('.eq-pick [data-level]', root).forEach((b) => b.addEventListener('click', () => { if (b.dataset.level !== level) setLevel(b.dataset.level); }));
+      const drawLedger = () => {
+        $('#eq-ledger', root).innerHTML = ledgerHtml(L, level, asked === 'ledger');
         $('#eq-reset', root)?.addEventListener('click', (ev) => {
           const b = ev.currentTarget;
           if (b.dataset.armed !== '1') {
             b.dataset.armed = '1';
-            b.textContent = 'Click again to wipe it. Toby will not ask why.';
+            b.textContent = 'Confirm wipe';
             return;
           }
           mem = { t: {}, seen: {}, level };
           L = mem;
           keep();
-          draw();
-          // The jump bar was built once, when the page drew; its Ledger pill would now point at an empty ledger.
-          root.querySelector('.secbar .pill[href$="@ledger"]')?.remove();
+          drawLedger();
         });
       };
-      draw();
+      drawLedger();
     },
   };
 }
 
-function ledgerHtml(L) {
-  const rows = [...TYPES, MIXED];
-  const any = total(L) > 0;
-  if (!any) return '<p class="qz-board-note">Nothing in the ledger yet. Answer one right and it starts filling in.</p>';
-  const td = (c) => (c.played ? `<b>${fmt.int(c.pts)}</b><small>${fmt.int(c.right)}/${fmt.int(c.played)}</small>` : '<span class="muted">·</span>');
-  return `<div class="table-wrap"><table class="data eq-ledger">
-    <thead><tr><th>Game</th>${LEVELS.map((l) => `<th class="r">${LEVEL_NAME[l]}</th>`).join('')}<th class="r">All</th></tr></thead>
-    <tbody>${rows.map((t) => `<tr><td><a href="#/quiz/${t.id}/${L.level || 'easy'}">${esc(t.name)}</a></td>${LEVELS.map((l) => `<td class="r">${td(peek(L, t.id, l))}</td>`).join('')}<td class="r">${td(typeTotal(L, t.id))}</td></tr>`).join('')}</tbody>
-    <tfoot><tr><td>All games</td>${LEVELS.map((l) => `<td class="r">${td(levelTotal(L, l))}</td>`).join('')}<td class="r"><b>${fmt.int(total(L))}</b></td></tr></tfoot>
-  </table></div>
-  <p class="small muted mt">Bold is Schrute Bucks; the small numbers are right answers out of questions played.</p>
-  <button type="button" class="btn ghost mt" id="eq-reset">Wipe the ledger</button>`;
+// One line with the total; the table only for whoever opens it. Nothing at all until there's a buck in it.
+function ledgerHtml(L, level, open) {
+  const n = total(L);
+  if (!n) return '';
+  const td = (c) => (c.played ? fmt.int(c.pts) : '<span class="muted">·</span>');
+  return `<details class="eq-led" id="ledger"${open ? ' open' : ''}>
+    <summary><span><b>${fmt.int(n)}</b> Schrute ${n === 1 ? 'Buck' : 'Bucks'}</span><span class="eq-led-r">${esc(rankOf(n).title)}</span></summary>
+    <div class="table-wrap"><table class="data eq-ledger">
+      <thead><tr><th>Game</th>${LEVELS.map((l) => `<th class="r">${LEVEL_NAME[l]}</th>`).join('')}</tr></thead>
+      <tbody>${[MIXED, ...TYPES].map((t) => `<tr><td><a href="#/quiz/${t.id}/${level}" data-type="${t.id}">${esc(t.name)}</a></td>${LEVELS.map((l) => `<td class="r">${td(peek(L, t.id, l))}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table></div>
+    <button type="button" class="btn ghost" id="eq-reset">Wipe ledger</button>
+  </details>`;
 }
 
 // ---------------------------------------------------------------- play
@@ -202,24 +126,13 @@ const runs = new Map();
 export function play(D, type, level) {
   const t = type === MIXED.id ? MIXED : TYPE[type];
   if (!t || !LEVELS.includes(level)) return null;
-  const others = [...TYPES, MIXED].filter((x) => x.id !== type);
   const html = `
-  <section class="wrap page-head qz-top eq-top">
-    ${crumbs(t.name)}
-    <h1>${esc(t.name)}</h1>
-    <p class="lede">${esc(t.blurb)}</p>
-    ${levelPills(type, level, true)}
-  </section>
-  <section class="wrap qz-wrap">
-    <div class="qz-stage">
-      <div class="qz-main" id="eq-main"><div class="qz-card qz-loading"><div class="boot-bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div><p>Pulling the script out of the filing cabinet…</p></div></div>
-      <aside class="qz-board" id="eq-board" aria-label="Your score"></aside>
-    </div>
+  <section class="wrap eq-play">
+    ${backLink()}
+    <h1 class="eq-play-h">${esc(t.name)}</h1>
+    <div class="qz-main" id="eq-main"><div class="qz-card qz-loading"><div class="boot-bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div></div></div>
+    <p class="eq-stats" id="eq-board" aria-label="Score"></p>
     <p class="qz-sr" id="eq-live" aria-live="polite" aria-atomic="true"></p>
-  </section>
-  <section class="section wrap">
-    <h2 class="eq-h">Something else</h2>
-    <div class="eq-chips"><a class="chip" href="${PAGE.daily.h}">${esc(PAGE.daily.name)}</a>${others.map((x) => `<a class="chip" href="#/quiz/${x.id}/${level}">${esc(x.name)}</a>`).join('')}</div>
   </section>`;
   return { title: `${t.name} · ${LEVEL_NAME[level]}`, html, after: (root) => start(D, type, level, root) };
 }
@@ -237,7 +150,7 @@ async function start(D, type, level, root) {
     bank = await loadBank();
   } catch (err) {
     if (!main.isConnected) return;
-    main.innerHTML = '<div class="qz-card qz-loading"><p>The filing cabinet is stuck. That usually means the connection dropped.</p><button type="button" class="btn ghost" id="eq-retry">Try again</button></div>';
+    main.innerHTML = '<div class="qz-card qz-loading"><p>Couldn’t load.</p><button type="button" class="btn ghost" id="eq-retry">Try again</button></div>';
     $('#eq-retry', main).addEventListener('click', () => start(D, type, level, root));
     return;
   }
@@ -277,30 +190,19 @@ async function start(D, type, level, root) {
   }
 
   function drawBoard() {
-    const c = peek(L, type, level);
-    board.innerHTML = `<div class="card qz-board-card">
-      ${rankHtml(L, { compact: true })}
-      ${toast ? `<p class="eq-toast" role="status">${toast}</p>` : ''}
-      <p class="qz-kicker mt">This run</p>
-      <div class="qz-nums"><div><b>${fmt.int(run.right)}<small>/${fmt.int(run.n)}</small></b><span>Right</span></div><div><b>${run.streak}</b><span>In a row</span></div><div><b>${fmt.int(run.pts)}</b><span>Bucks</span></div></div>
-      <p class="qz-kicker mt">${esc(name(type))} · ${LEVEL_NAME[level]}</p>
-      <div class="qz-nums"><div><b>${fmt.int(c.pts)}</b><span>Bucks</span></div><div><b>${fmt.int(c.right)}<small>/${fmt.int(c.played)}</small></b><span>Right</span></div><div><b>${c.best}</b><span>Best run</span></div></div>
-      <p class="qz-board-note">${run.streak >= STREAK ? `<b>Double pay is on.</b> Every right answer is worth ${POINTS[level] * 2} until you miss.` : `${STREAK} right in a row and every answer pays double until you miss.`}</p>
-      ${hubLink()}
-    </div>`;
+    board.innerHTML = `<span><b>${fmt.int(run.right)}</b>/${fmt.int(run.n)} right</span><span><b>${run.streak}</b> in a row</span><span><b>${fmt.int(run.pts)}</b> bucks</span>${toast ? `<span class="eq-toast" role="status">${toast}</span>` : run.streak >= STREAK ? '<span class="eq-toast">Double pay</span>' : ''}`;
   }
 
   function ask(q, picked = null) {
     run.q = q;
     run.picked = picked;
     const R = render(D, q);
-    const worth = award(level, run.streak);
     ctl = round(main, {
       n: run.n,
       picked,
       cls: `eq-card eq-${q.type}`,
       one: R.one,
-      head: `<div class="qz-head"><span class="qz-label"><b>${type === MIXED.id ? esc(TYPE[q.type].name) : `Question ${fmt.int(run.n + (picked == null ? 1 : 0))}`}</b> · <span class="qz-run">${LEVEL_NAME[level]}</span></span><span class="eq-worth${worth > POINTS[level] ? ' double' : ''}">${picked == null ? `Worth ${worth}` : ''}</span></div>`,
+      head: `<div class="qz-head"><span class="qz-label"><b>${type === MIXED.id ? esc(TYPE[q.type].name) : `Question ${fmt.int(run.n + (picked == null ? 1 : 0))}`}</b> · ${LEVEL_NAME[level]}</span><span class="eq-worth"></span></div>`,
       body: R.body,
       ask: R.ask,
       choices: q.choices.map(R.choice),
@@ -308,7 +210,7 @@ async function start(D, type, level, root) {
       rightTag: R.rightTag,
       reveal: (i, right) => R.reveal(i, right),
       say: (i, right) => R.say(i, right),
-      nextLabel: 'Next question',
+      nextLabel: 'Next',
       onAnswer(i, right, repeat) {
         run.picked = i;
         requestAnimationFrame(() => $$('.hbars', main).forEach((h) => h.classList.add('go')));
@@ -333,14 +235,14 @@ async function start(D, type, level, root) {
         markSeen(q);
         keep();
         const after = rankOf(total(L));
-        toast = after.i > before.i ? `Promoted to <b>${esc(after.title)}</b>. ${esc(after.line)}` : run.streak === STREAK ? `<b>${STREAK} in a row.</b> Double pay until you miss.` : '';
+        toast = after.i > before.i ? `Promoted: ${esc(after.title)}` : '';
         const w = $('.eq-worth', main);
         if (w) {
           w.className = `eq-worth ${right ? 'won' : 'lost'}`;
           w.textContent = right ? `+${gain}` : '+0';
         }
         drawBoard();
-        if (toast && after.i > before.i) live(`Promoted to ${after.title}.`);
+        if (toast) live(`Promoted to ${after.title}.`);
       },
       onNext() {
         toast = '';
@@ -361,7 +263,7 @@ async function start(D, type, level, root) {
   if (run.q && run.q.type && (type === MIXED.id || run.q.type === type)) ask(run.q, run.picked);
   else {
     const q = next();
-    if (!q) { main.innerHTML = '<div class="qz-card qz-loading"><p>Nothing to ask at this level yet.</p></div>'; return; }
+    if (!q) { main.innerHTML = '<div class="qz-card qz-loading"><p>No questions yet.</p></div>'; return; }
     ask(q);
   }
   drawBoard();
@@ -465,14 +367,10 @@ function render(D, q) {
   const e = E[q.ep];
   switch (q.type) {
     case 'who': {
-      const sig = D.char[q.k]?.signature || [];
-      const have = new Set(q.line.t.toLowerCase().replace(/’/g, "'").match(/[a-z][a-z'-]*[a-z]|[a-z]/g) || []);
-      const tell = sig.filter((s) => have.has(s.w)).sort((a, b) => b.z - a.z)[0];
       return {
         body: `${line(q.line.t)}<p class="qz-ask">Who said it?</p>`,
         ask: 'Who said it?', choice: kOpt, rightTag: 'Said it',
-        reveal: () => `<p class="qz-who">${who(q.k)} said it, in ${epLink(e)} <span class="qz-code">${epCode(e)}</span>.</p>
-          ${tell ? `<p class="qz-tell">The tell: <mark>${esc(tell.w)}</mark> is one of ${esc(q.k)}’s signature words, said ${fmt.times(tell.n)} across the show.</p>` : ''}`,
+        reveal: () => `<p class="qz-who">${who(q.k)} said it, in ${epLink(e)} <span class="qz-code">${epCode(e)}</span>.</p>`,
         say: () => `${q.k} said it, in ${e.t}.`,
       };
     }
@@ -510,8 +408,8 @@ function render(D, q) {
       return {
         one: true,
         body: `<p class="qz-sr">The words:</p><div class="qz-tiles">${q.words.map((w, j) => `<span class="qz-tile" style="--d:${(0.05 + j * 0.09).toFixed(2)}s"><b>${esc(w.w)}</b><small hidden>${fmt.times(w.n)}</small></span>`).join('')}</div>
-          <p class="qz-ask">One episode says these far more than the rest of the show. Which?${sameSeason(D, q)}</p>`,
-        after: { '.qz-ask': `One episode says these far more than the rest of the show. Which?${sameSeason(D, q, true)}` },
+          <p class="qz-ask">Which episode?${sameSeason(D, q)}</p>`,
+        after: { '.qz-ask': `Which episode?${sameSeason(D, q, true)}` },
         ask: 'Which episode?', choice: tOpt, rightTag: 'The episode',
         reveal: (i, right) => { requestAnimationFrame(() => $$('.eq-words .qz-tile small').forEach((s) => (s.hidden = false))); return `${epBlock(e)}${youPicked(q, i, right)}`; },
         say: () => `It’s ${e.t}.`,
@@ -534,10 +432,10 @@ function render(D, q) {
       const said = t && t.ep === e.id && !(t.shuffled) ? `<p class="eq-full">“${esc(t.t)}”</p>` : '';
       return {
         one: true,
-        body: `<p class="eq-q">Which episode has ${esc(q.k)}’s ${q.last ? 'last' : 'first'} line?</p>${q.level === 'easy' ? '' : `<p class="qz-ask">${sameSeason(D, q).trim() || 'Four episodes.'}</p>`}`,
-        after: { '.eq-q': `Which episode has ${charLink(q.k)}’s ${q.last ? 'last' : 'first'} line?`, '.qz-ask': sameSeason(D, q, true).trim() || 'Four episodes.' },
+        body: `<p class="eq-q">Which episode has ${esc(q.k)}’s ${q.last ? 'last' : 'first'} line?</p>${q.level !== 'easy' && sameSeason(D, q) ? `<p class="qz-ask">${sameSeason(D, q).trim()}</p>` : ''}`,
+        after: { '.eq-q': `Which episode has ${charLink(q.k)}’s ${q.last ? 'last' : 'first'} line?`, '.qz-ask': sameSeason(D, q, true).trim() },
         ask: `Which episode has ${q.k}’s ${q.last ? 'last' : 'first'} line?`, choice: tOpt, rightTag: q.last ? 'Last line' : 'First line',
-        reveal: (i, right) => `${epBlock(e)}${said ? `<p class="qz-board-note">${q.last ? 'The last thing' : 'The first thing'} ${charLink(q.k)} says:</p>${said}` : ''}${youPicked(q, i, right)}`,
+        reveal: (i, right) => `${epBlock(e)}${said}${youPicked(q, i, right)}`,
         say: () => `${e.t}.`,
       };
     }
@@ -547,26 +445,24 @@ function render(D, q) {
         body: `<p class="eq-q">${esc(q.q.q)}</p>`,
         after: { '.eq-q': linkNames(D, q.q.q) },
         ask: q.q.q, choice: tOpt, rightTag: 'Right answer',
-        reveal: (i, right) => `<p class="eq-why">${linkNames(D, q.q.why)}</p>
-          <div class="script eq-script eq-cite"><div class="ln"><span class="sp"><i class="dot" style="background:${color(q.q.cite.k)}"></i>${esc(q.q.cite.k)}</span><span class="tx">${esc(q.q.cite.t)}</span></div></div>
+        reveal: (i, right) => `<div class="script eq-script eq-cite"><div class="ln"><span class="sp"><i class="dot" style="background:${color(q.q.cite.k)}"></i>${esc(q.q.cite.k)}</span><span class="tx">${esc(q.q.cite.t)}</span></div></div>
           <p class="qz-who">From ${epLink(e)} <span class="qz-code">${epCode(e)}</span>.</p>${youPicked(q, i, right)}`,
         say: () => `The answer is ${q.choices[q.answer].t}.`,
       };
     case 'missing': {
       const counts = q.present.map((k) => ({ label: k, v: e.c[D.codes[k]], color: color(k), dot: color(k) })).sort((a, b) => b.v - a.v);
       return {
-        body: `<p class="eq-q">Who has no lines in “${esc(e.t)}”?</p><p class="qz-ask">${epCode(e)}. Three of these four talk in it.</p>`,
+        body: `<p class="eq-q">Who has no lines in “${esc(e.t)}”?</p><p class="qz-ask">${epCode(e)}</p>`,
         after: { '.eq-q': `Who has no lines in “${epLink(e)}”?` },
         ask: 'Who has no lines?', choice: kOpt, rightTag: 'No lines',
-        reveal: () => `<p class="qz-who">${who(q.k)} has no lines in ${epLink(e)}. ${(D.char[q.k].perSeason[e.s - 1] || 0) > 0 ? `${esc(q.k)} does talk in ${seasonLink(e.s)}, just not this week.` : `${esc(q.k)} has no lines in ${seasonLink(e.s)} at all.`}</p>
-          <p class="qz-board-note">The other three, by lines:</p>${hbars(counts, { fmtv: (v) => fmt.int(v), href: charHref })}
-          <p class="qz-board-note">No lines isn’t the same as not there: people sit in the background all the time.</p>`,
+        reveal: () => `<p class="qz-who">${who(q.k)} has no lines in ${epLink(e)}.</p>
+          ${hbars(counts, { fmtv: (v) => fmt.int(v), href: charHref })}`,
         say: () => `${q.k} has no lines in ${e.t}.`,
       };
     }
     case 'talk':
       return {
-        body: `<p class="eq-q">Who has the most lines in “${esc(e.t)}”?</p><p class="qz-ask">${epCode(e)}.</p>`,
+        body: `<p class="eq-q">Who has the most lines in “${esc(e.t)}”?</p><p class="qz-ask">${epCode(e)}</p>`,
         after: { '.eq-q': `Who has the most lines in “${epLink(e)}”?` },
         ask: 'Who has the most lines?', choice: kOpt, rightTag: 'Most lines',
         reveal: () => `<p class="qz-who">${who(q.counts[0].k)}, with ${fmt.plural(q.counts[0].n, 'line')} in ${epLink(e)}.</p>
@@ -600,7 +496,7 @@ function render(D, q) {
       const crew = q.job === 'wrote' ? e.wri : e.dir;
       return {
         one: true,
-        body: `<p class="eq-q">${esc(ask)}</p><p class="qz-ask">${epCode(e)}.</p>`,
+        body: `<p class="eq-q">${esc(ask)}</p><p class="qz-ask">${epCode(e)}</p>`,
         after: { '.eq-q': `${q.cast ? 'Which cast member' : 'Who'} ${verb} “${epLink(e)}”?` },
         ask, rightTag: verb[0].toUpperCase() + verb.slice(1),
         choice: q.cast ? (c) => `<span class="qz-opt-l"><i class="dot" style="background:${color(c.k)}"></i><span>${esc(c.t)}<small class="eq-plays">plays ${esc(c.k)}</small></span></span>` : tOpt,

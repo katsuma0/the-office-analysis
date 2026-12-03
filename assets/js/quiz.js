@@ -1,7 +1,7 @@
 // #/quiz/daily: Who Said It? (a daily five-line quiz) and Name That Episode (ten rounds, five words each).
 // The daily set comes from seeded shuffles, so everyone gets the same five lines with no server involved.
 
-import { $, $$, esc, fmt, slug, color, epCode, hbars, arrow } from './ui.js';
+import { $, $$, esc, fmt, slug, color, epCode, arrow } from './ui.js';
 import { PAGES } from './sitemap.js';
 
 const SITE = 'https://katsuma.ca/the-office-analysis/';
@@ -15,31 +15,10 @@ const KEY_NTE = 'namethatepisode';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
 // Index = score out of five.
-const WSI_TITLES = [
-  ['Toby', 'Zero for five. Toby would like to talk about it.'],
-  ['Temp', 'One right. Ryan started as the temp too.'],
-  ['Kevin', 'Two right. Kevin would round that up.'],
-  ['Assistant to the Regional Manager', 'Three right. Dwight would like you to drop the “to”.'],
-  ['Regional Manager', 'Four right. One short of the mug.'],
-  ['World’s Best Boss', 'Five for five. The mug is yours.'],
-];
+const WSI_TITLES = ['Toby', 'Temp', 'Kevin', 'Assistant to the Regional Manager', 'Regional Manager', 'World’s Best Boss'];
 
-// [lowest score that earns it, title, line]
-const NTE_TITLES = [
-  [10, 'Dwight', 'Fact: ten for ten. Question: how many rewatches is that?'],
-  [9, 'Oscar', 'Nine. Actually, that’s very good.'],
-  [7, 'Pam', 'You saw most of it from the reception desk.'],
-  [5, 'Andy', 'Solid. Not Cornell, but solid.'],
-  [3, 'Kevin', 'Few word did not do trick.'],
-  [1, 'Creed', 'Not sure what show this is, either.'],
-  [0, 'Toby', 'Zero. HR has been notified.'],
-];
-
-const SMALL = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
-const spell = (n) => SMALL[n] ?? fmt.int(n);
-
-const RIGHT = ['Right.', 'Correct.', 'That’s the one.', 'Yep.', 'Nailed it.'];
-const WRONG = ['Nope.', 'Not quite.', 'Not this time.'];
+// [lowest score that earns it, title]
+const NTE_TITLES = [[10, 'Dwight'], [9, 'Oscar'], [7, 'Pam'], [5, 'Andy'], [3, 'Kevin'], [1, 'Creed'], [0, 'Toby']];
 
 export const ICON = {
   yes: '<svg class="qz-ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8.6 6.4 11.6 12.8 4.6"/></svg>',
@@ -50,10 +29,11 @@ export const ICON = {
 // Page names and addresses come from sitemap.js, so the hub is called the same thing here as in the menu.
 export const PAGE = Object.fromEntries(PAGES.map((p) => [p.key, p]));
 
-// The way to the other games from any game page: the scoreboards and the result cards all end with it.
-export const hubLink = () => `<a class="qz-hub" href="${PAGE.quiz.h}"><span class="qz-hub-t"><b>${esc(PAGE.quiz.name)}</b></span>${arrow}</a>`;
+// The way to the other games from a result card.
+const hubLink = () => `<a class="qz-hub" href="${PAGE.quiz.h}"><span class="qz-hub-t"><b>More games</b></span>${arrow}</a>`;
 
-export const crumbs = (here) => `<div class="crumbs"><a href="${PAGE.quiz.h}">${esc(PAGE.quiz.name)}</a><span>/</span><span>${esc(here)}</span></div>`;
+// Top of every game page: back to the hub.
+export const backLink = () => `<a class="eq-back" href="${PAGE.quiz.h}">${arrow}${esc(PAGE.quiz.name)}</a>`;
 
 // Survives page changes, so Back from an episode link lands where you were.
 const state = { prep: null, practice: null, nte: null };
@@ -82,7 +62,6 @@ const prevDay = (k) => { const d = fromYmd(k); return ymd(new Date(d.getFullYear
 const sinceLaunch = (d) => Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - LAUNCH) / 864e5);
 // Days before launch have no issue number to give, so they're previews, not a run of #0s.
 const issueNo = (day) => sinceLaunch(fromYmd(day));
-const issueName = (day) => (issueNo(day) < 0 ? 'Preview' : `Issue #${issueNo(day)}`);
 const shareName = (day) => (issueNo(day) < 0 ? 'Who Said It? (preview)' : `Who Said It? #${issueNo(day)}`);
 function untilMidnight() {
   const now = new Date();
@@ -137,11 +116,10 @@ function prepare(D, raw) {
   // never made it in. A line has to end like a sentence to get in the deck.
   const ends = (r) => /[.!?…"'”’)-]$/.test(r.t);
   const kept = rows.filter((r) => r.tell && ends(r));
-  const cut = rows.filter((r) => r.tell && !ends(r)).length;
   const count = {};
   for (const r of kept) count[r.k] = (count[r.k] || 0) + 1;
   const cast = Object.keys(count).sort((a, b) => count[b] - count[a]);
-  state.prep = { raw, rows: kept, count, cast, cut, orders: new Map() };
+  state.prep = { raw, rows: kept, count, cast, orders: new Map() };
   return state.prep;
 }
 
@@ -183,16 +161,6 @@ function practicePool(P, day) {
   return P.rows.map((_, i) => i).filter((i) => !skip.has(i));
 }
 
-function markTell(text, w) {
-  if (!w) return esc(text);
-  let pat = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, "['’]");
-  if (w === 'schrute') pat = 'sc?hrute';
-  const m = new RegExp(`(^|[^a-z])(${pat})(?![a-z])`, 'i').exec(text);
-  if (!m) return esc(text);
-  const at = m.index + m[1].length;
-  return `${esc(text.slice(0, at))}<mark>${esc(m[2])}</mark>${esc(text.slice(at + m[2].length))}`;
-}
-
 // ---------------------------------------------------------------- records
 
 function wsiRecord(day) {
@@ -211,6 +179,12 @@ function finishDay(s) {
   s.dist[score] += 1;
   s.last = s.day;
 }
+// Today's Who Said It? score for the hub, or null if today's five aren't done.
+export function todayScore() {
+  const s = load(KEY_WSI);
+  if (!s || s.day !== ymd(new Date()) || !Array.isArray(s.right) || s.right.length < DAILY) return null;
+  return s.right.slice(0, DAILY).filter(Boolean).length;
+}
 const nteRecord = () => ({ best: 0, played: 0, total: 0, ...(load(KEY_NTE) || {}) });
 
 // ---------------------------------------------------------------- bits of markup
@@ -227,7 +201,7 @@ const squares = (results, small = false) => `<div class="qz-squares${small ? ' s
 
 const shareText = (results) => results.map((r) => (r ? '■' : '□')).join('');
 
-const loadingHtml = '<div class="qz-card qz-loading"><div class="boot-bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div><p>Pulling the script out of the filing cabinet…</p></div>';
+const loadingHtml = '<div class="qz-card qz-loading"><div class="boot-bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div></div>';
 
 const mug = (title) => `<div class="qz-mug" aria-hidden="true">
   <span class="qz-steam"><svg viewBox="0 0 10 30"><path d="M5 28c-4-5 4-8 0-13s4-8 0-13"/></svg><svg viewBox="0 0 10 30"><path d="M5 28c-4-5 4-8 0-13s4-8 0-13"/></svg><svg viewBox="0 0 10 30"><path d="M5 28c-4-5 4-8 0-13s4-8 0-13"/></svg></span>
@@ -265,9 +239,9 @@ async function share(text, status) {
   }
   try {
     await navigator.clipboard.writeText(text);
-    status.textContent = 'Copied. Paste it wherever your group chat lives.';
+    status.textContent = 'Copied';
   } catch (e) {
-    status.innerHTML = `Your browser wouldn’t let me copy it, so here it is.<textarea class="qz-copybox" readonly rows="3" aria-label="Your result, ready to copy">${esc(text)}</textarea>`;
+    status.innerHTML = `<textarea class="qz-copybox" readonly rows="3" aria-label="Your result, ready to copy">${esc(text)}</textarea>`;
     const box = $('textarea', status);
     box.focus();
     box.select();
@@ -322,16 +296,16 @@ export function round(host, cfg, live) {
         } else b.classList.add('is-out');
       });
       card.classList.add(right ? 'got-right' : 'got-wrong');
-      const words = right ? RIGHT[cfg.n % RIGHT.length] : WRONG[cfg.n % WRONG.length];
+      const words = right ? 'Right' : 'Wrong';
       rev.innerHTML = `<p class="qz-verdict ${right ? 'yes' : 'no'}"><span class="qz-badge">${right ? ICON.yes : ICON.no}</span><b>${words}</b></p>
         ${cfg.reveal(i, right)}
-        <div class="qz-next-row"><button type="button" class="btn qz-next">${cfg.nextLabel} ${arrow}</button><span class="qz-hint">or press <kbd>Enter</kbd></span></div>`;
+        <div class="qz-next-row"><button type="button" class="btn qz-next">${cfg.nextLabel} ${arrow}</button></div>`;
       rev.hidden = false;
       cfg.onAnswer(i, right, repeat);
       const nb = $('.qz-next', rev);
       nb.addEventListener('click', () => ctl.next());
       if (repeat) return true;
-      live(`${words} ${cfg.say(i, right)}`);
+      live(`${words}. ${cfg.say(i, right)}`);
       nb.focus({ preventScroll: true });
       requestAnimationFrame(() => scrollNear(rev));
       return true;
@@ -354,29 +328,22 @@ export function round(host, cfg, live) {
 const nteHash = () => /@name-that-episode/.test(location.hash);
 
 export function quiz(D, quizPool) {
-  const first = nteHash() ? 'nte' : 'who';
-  // Both games' headings sit in the same grid cell, so switching tabs swaps the words without moving the tabs.
-  const head = (tab, h) => `<span data-head="${tab}"${tab === first ? '' : ' class="off"'}>${h}</span>`;
   const html = `
-  <section class="wrap page-head qz-top">
-    ${crumbs(PAGE.daily.name)}
-    <h1 class="qz-swap">${head('who', 'Who said <em>it?</em>')}${head('nte', 'Name that <em>episode.</em>')}</h1>
-    <p class="lede qz-swap">${head('who', 'The same five lines for everyone, new ones at midnight your time.')}${head('nte', 'Five words one episode says far more often than the rest of the show, minus the words in its title.')}</p>
-  </section>
-  <section class="wrap qz-wrap">
+  <section class="wrap eq-play qz-daily">
+    ${backLink()}
+    <h1 class="qz-sr">${esc(PAGE.daily.name)}</h1>
     <div class="qz-tabs" role="tablist" aria-label="Games">
-      <button type="button" role="tab" class="qz-tab" id="qz-tab-who" data-tab="who" aria-controls="qz-who" aria-selected="true"><b>Who Said It?</b><small>Five lines a day</small></button>
-      <button type="button" role="tab" class="qz-tab" id="name-that-episode" data-tab="nte" aria-controls="qz-nte" aria-selected="false" tabindex="-1"><b>Name That Episode</b><small>Ten rounds a game</small></button>
+      <button type="button" role="tab" class="qz-tab" id="qz-tab-who" data-tab="who" aria-controls="qz-who" aria-selected="true"><b>Today’s five</b></button>
+      <button type="button" role="tab" class="qz-tab" id="name-that-episode" data-tab="nte" aria-controls="qz-nte" aria-selected="false" tabindex="-1"><b>Name That Episode</b></button>
     </div>
     <div class="qz-panel" id="qz-who" role="tabpanel" aria-labelledby="qz-tab-who">
-      <div class="qz-stage"><div class="qz-main" id="qz-who-main">${loadingHtml}</div><aside class="qz-board" id="qz-who-board" aria-label="Your Who Said It? record"></aside></div>
+      <div class="qz-main" id="qz-who-main">${loadingHtml}</div><p class="eq-stats" id="qz-who-board" aria-label="Your record"></p>
     </div>
     <div class="qz-panel" id="qz-nte" role="tabpanel" aria-labelledby="name-that-episode" hidden>
-      <div class="qz-stage"><div class="qz-main" id="qz-nte-main"></div><aside class="qz-board" id="qz-nte-board" aria-label="Your Name That Episode record"></aside></div>
+      <div class="qz-main" id="qz-nte-main"></div><p class="eq-stats" id="qz-nte-board" aria-label="Your record"></p>
     </div>
     <p class="qz-sr" id="qz-live" aria-live="polite" aria-atomic="true"></p>
-  </section>
-  <section class="section wrap qz-notes" id="qz-notes"></section>`;
+  </section>`;
 
   return { title: PAGE.daily.name, html, after: (root) => play(D, quizPool, root) };
 }
@@ -399,7 +366,6 @@ function play(D, quizPool, root) {
     liveEl.textContent = '';
     requestAnimationFrame(() => { if (liveEl.isConnected) liveEl.textContent = msg; });
   };
-  const goes = (el) => requestAnimationFrame(() => $$('.hbars', el).forEach((h) => h.classList.add('go')));
   const focusCard = (host) => {
     const c = $('.qz-card', host);
     if (!c) return;
@@ -413,9 +379,8 @@ function play(D, quizPool, root) {
   const whoChoice = (k) => `<span class="qz-opt-l"><i class="dot" style="background:${color(k)}"></i>${esc(k)}</span>`;
   const whoReveal = (q) => {
     const { r, e } = q;
-    const t = r.tell;
     return `<p class="qz-who"><a class="qz-sp" href="#/character/${slug(r.k)}"><i class="dot" style="background:${color(r.k)}"></i>${esc(r.k)}</a> said it, in <a href="#/episode/${e.id}">${esc(e.t)}</a> <span class="qz-code">${epCode(e)}</span>.</p>
-      ${t ? `<p class="qz-tell">The tell: <mark>${esc(t.w)}</mark> is one of ${esc(r.k)}’s signature words. ${esc(r.k)} says it ${fmt.times(t.n)} across the show.</p>` : ''}`;
+`;
   };
   const whoSay = (q) => `${q.r.k} said it, in ${q.e.t}, season ${q.e.s} episode ${q.e.se}.`;
   const lineBody = (q) => `<blockquote class="qz-line"><p>${esc(q.r.t)}</p></blockquote><p class="qz-ask">Who said it?</p>`;
@@ -423,17 +388,7 @@ function play(D, quizPool, root) {
   function whoBoardHtml() {
     const s = wsiRecord(day);
     const streak = s.last === day || s.last === prevDay(day) ? s.streak : 0;
-    const date = fromYmd(day).toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric' });
-    const rows = s.dist.map((v, n) => ({ label: `${n}/${DAILY}`, v, color: 'var(--accent)' })).reverse();
-    whoBoard.innerHTML = `<div class="card qz-board-card">
-      <p class="qz-kicker">${issueName(day)} · ${esc(date)}</p>
-      <div class="qz-nums"><div><b>${streak}</b><span>Streak</span></div><div><b>${s.best || 0}</b><span>Best streak</span></div><div><b>${s.played || 0}</b><span>Played</span></div></div>
-      ${s.played ? `<p class="qz-kicker mt">Your scores</p>${hbars(rows, { max: Math.max(1, ...s.dist) })}` : '<p class="qz-board-note">Nothing yet. Your record stays in this browser.</p>'}
-      <p class="qz-board-note qz-cd">New lines in <b data-cd>${untilMidnight()}</b>.</p>
-      ${issueNo(day) < 0 ? `<p class="qz-board-note">Issue #0 goes out ${esc(new Date(LAUNCH).toLocaleDateString('en-CA', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric' }))}. Previews still count toward your streak.</p>` : ''}
-      ${hubLink()}
-    </div>`;
-    goes(whoBoard);
+    whoBoard.innerHTML = `<span><b>${streak}</b> streak</span><span><b>${s.best || 0}</b> best</span><span><b>${s.played || 0}</b> played</span><span>New in <b data-cd>${untilMidnight()}</b></span>`;
   }
 
   function showWho() {
@@ -457,7 +412,7 @@ function play(D, quizPool, root) {
     whoCtl = round(whoMain, {
       n: i,
       picked,
-      head: `<div class="qz-head"><span class="qz-label"><b>${issueName(day)}</b> · Line ${i + 1} of ${DAILY}</span><span class="qz-pips" aria-hidden="true">${pips(DAILY, s.right, i)}</span></div>`,
+      head: `<div class="qz-head"><span class="qz-label"><b>Line ${i + 1} of ${DAILY}</b></span><span class="qz-pips" aria-hidden="true">${pips(DAILY, s.right, i)}</span></div>`,
       body: lineBody(q),
       ask: 'Who said it?',
       choices: q.choices.map(whoChoice),
@@ -465,7 +420,7 @@ function play(D, quizPool, root) {
       rightTag: 'Said it',
       reveal: () => whoReveal(q),
       say: () => whoSay(q),
-      nextLabel: i < DAILY - 1 ? 'Next line' : 'See how you did',
+      nextLabel: i < DAILY - 1 ? 'Next' : 'Results',
       onAnswer(pi, right) {
         const rec = wsiRecord(day);
         rec.picks[i] = q.choices[pi];
@@ -473,7 +428,6 @@ function play(D, quizPool, root) {
         if (rec.right.length >= DAILY) finishDay(rec);
         save(KEY_WSI, rec);
         state.reveal = { day, i };
-        $('.qz-line p', whoMain).innerHTML = markTell(q.r.t, q.r.tell?.w);
         $('.qz-pips', whoMain).innerHTML = pips(DAILY, rec.right, -1, i);
         if (rec.right.length >= DAILY) whoBoardHtml();
       },
@@ -490,34 +444,31 @@ function play(D, quizPool, root) {
     const s = wsiRecord(day);
     const right = s.right.slice(0, DAILY);
     const score = right.filter(Boolean).length;
-    const [title, sub] = WSI_TITLES[score];
+    const title = WSI_TITLES[score];
     const text = `${shareName(day)} · ${score}/${DAILY}\n${shareText(right)}\n${SITE}#/quiz/daily`;
     const pr = state.practice;
     whoMain.innerHTML = `<div class="qz-card qz-res" tabindex="-1">
       <div class="qz-res-top">
         ${mug(title)}
         <div class="qz-res-txt">
-          <p class="qz-kicker">${issueName(day)} · your title</p>
-          <h2 class="qz-res-title">${esc(title)}</h2>
+          <h2 class="qz-sr">${esc(title)}</h2>
           <p class="qz-res-score"><b>${score}</b><span>/${DAILY}</span></p>
-          <p class="qz-res-sub">${esc(sub)}</p>
           ${squares(right)}
           <div class="qz-actions">
             <button type="button" class="btn qz-share">${ICON.share} Share</button>
-            <button type="button" class="btn ghost qz-practice">${pr?.total ? `Keep practising (${pr.right} of ${pr.total})` : 'Practice mode'}</button>
+            <button type="button" class="btn ghost qz-practice">Practice</button>
           </div>
           <p class="qz-status" role="status"></p>
           ${hubLink()}
         </div>
       </div>
-      <p class="qz-kicker qz-review-h">${esc(PAGE.daily.name)}</p>
       <ol class="qz-review">${set.map((q, i) => {
         const ok = !!right[i];
         const k = q.r.k;
         const said = s.picks[i];
         return `<li class="${ok ? 'yes' : 'no'}">
           <span class="qz-ri">${ok ? ICON.yes : ICON.no}<span class="qz-sr">${ok ? 'Right' : 'Wrong'}</span></span>
-          <div><p class="qz-rq">${markTell(q.r.t, q.r.tell?.w)}</p>
+          <div><p class="qz-rq">${esc(q.r.t)}</p>
           <p class="qz-rm"><a href="#/character/${slug(k)}"><i class="dot" style="background:${color(k)}"></i>${esc(k)}</a> · <a href="#/episode/${q.e.id}">${esc(q.e.t)}</a> <span class="qz-code">${epCode(q.e)}</span>${ok || !said ? '' : ` · you said ${D.char[said] ? `<a href="#/character/${slug(said)}">${esc(said)}</a>` : esc(said)}`}</p></div>
         </li>`;
       }).join('')}</ol>
@@ -527,7 +478,7 @@ function play(D, quizPool, root) {
     // An unanswered practice line waits for you; an answered one is done with.
     $('.qz-practice', card).addEventListener('click', () => { askPractice(state.practice?.pick != null); focusCard(whoMain); });
     if (fresh && score === DAILY) rain(card);
-    live(`${score} out of ${DAILY}. Your title: ${title}.`);
+    live(`${score} out of ${DAILY}. ${title}.`);
   }
 
   // fresh = deal a new line; otherwise the one on the table comes back as it was (answered or not).
@@ -550,7 +501,7 @@ function play(D, quizPool, root) {
       n: pr.n,
       picked: fresh ? null : pr.pick,
       cls: 'qz-practice-card',
-      head: `<div class="qz-head"><span class="qz-label"><b>Practice</b> · <span class="qz-run">${run()}</span></span><button type="button" class="qz-stop">Back to today’s result</button></div>`,
+      head: `<div class="qz-head"><span class="qz-label"><b>Practice</b> · <span class="qz-run">${run()}</span></span><button type="button" class="qz-stop">Back</button></div>`,
       body: lineBody(q),
       ask: 'Who said it?',
       choices: q.choices.map(whoChoice),
@@ -558,7 +509,7 @@ function play(D, quizPool, root) {
       rightTag: 'Said it',
       reveal: () => whoReveal(q),
       say: () => `${whoSay(q)} ${pr.right} of ${pr.total} right.`,
-      nextLabel: 'Next line',
+      nextLabel: 'Next',
       onAnswer(pi, right, repeat) {
         if (!repeat) {
           pr.total += 1;
@@ -566,7 +517,6 @@ function play(D, quizPool, root) {
           pr.pick = pi;
         }
         $('.qz-run', whoMain).textContent = run();
-        $('.qz-line p', whoMain).innerHTML = markTell(q.r.t, q.r.tell?.w);
       },
       onNext() { askPractice(true); focusCard(whoMain); },
     }, live);
@@ -580,14 +530,13 @@ function play(D, quizPool, root) {
       raw = await quizPool();
     } catch (err) {
       if (!whoMain.isConnected) return;
-      whoMain.innerHTML = '<div class="qz-card qz-loading"><p>The filing cabinet is stuck. That usually means the connection dropped.</p><button type="button" class="btn ghost" id="qz-retry">Try again</button></div>';
+      whoMain.innerHTML = '<div class="qz-card qz-loading"><p>Couldn’t load.</p><button type="button" class="btn ghost" id="qz-retry">Try again</button></div>';
       $('#qz-retry', whoMain).addEventListener('click', startWho);
       return;
     }
     if (!whoMain.isConnected) return;
     P = prepare(D, raw);
     showWho();
-    notes();
   }
 
   // ------------------------------------------------ Name That Episode
@@ -623,11 +572,7 @@ function play(D, quizPool, root) {
 
   function nteBoardHtml() {
     const r = nteRecord();
-    nteBoard.innerHTML = `<div class="card qz-board-card">
-      <p class="qz-kicker">Name That Episode</p>
-      ${r.played ? `<div class="qz-nums"><div><b>${r.best}<small>/${ROUNDS}</small></b><span>Best</span></div><div><b>${fmt.dec(r.total / r.played, 1)}</b><span>Average</span></div><div><b>${r.played}</b><span>Played</span></div></div>` : '<p class="qz-board-note">No games yet.</p>'}
-      ${hubLink()}
-    </div>`;
+    nteBoard.innerHTML = r.played ? `<span><b>${r.best}</b>/${ROUNDS} best</span><span><b>${fmt.dec(r.total / r.played, 1)}</b> average</span><span><b>${r.played}</b> played</span>` : '';
   }
 
   function showNte() {
@@ -668,7 +613,7 @@ function play(D, quizPool, root) {
           <p class="qz-ep-m"><span>${epCode(e)}</span><span>Aired ${fmt.date(e.date)}</span><span><span class="rating">${fmt.dec(e.r)}</span> on IMDb</span></p>
         </div>`,
       say: () => `It’s ${e.t}, season ${e.s} episode ${e.se}, rated ${fmt.dec(e.r)}.`,
-      nextLabel: i < ROUNDS - 1 ? 'Next round' : 'See your Dundie',
+      nextLabel: i < ROUNDS - 1 ? 'Next' : 'Results',
       onAnswer(pi, right) {
         g.picks[i] = { pick: R.choices[pi], right };
         g.revealing = i;
@@ -698,16 +643,14 @@ function play(D, quizPool, root) {
     const g = state.nte;
     const right = g.picks.map((p) => p.right);
     const score = right.filter(Boolean).length;
-    const [, title, sub] = NTE_TITLES.find(([min]) => score >= min);
+    const [, title] = NTE_TITLES.find(([min]) => score >= min);
     const text = `Name That Episode · ${score}/${ROUNDS}\n${shareText(right)}\n${SITE}#/quiz/daily@name-that-episode`;
     nteMain.innerHTML = `<div class="qz-card qz-res qz-nte-res" tabindex="-1">
       <div class="qz-res-top">
         <div class="qz-trophy">${dundie}</div>
         <div class="qz-res-txt">
-          <p class="qz-kicker">Tonight’s Dundie goes to</p>
           <h2 class="qz-res-title">${esc(title)}</h2>
           <p class="qz-res-score"><b>${score}</b><span>/${ROUNDS}</span></p>
-          <p class="qz-res-sub">${esc(sub)}</p>
           ${squares(right, true)}
           <div class="qz-actions">
             <button type="button" class="btn qz-share">${ICON.share} Share</button>
@@ -717,7 +660,6 @@ function play(D, quizPool, root) {
           ${hubLink()}
         </div>
       </div>
-      <p class="qz-kicker qz-review-h">The ten episodes</p>
       <ol class="qz-review">${g.rounds.map((R, i) => {
         const e = D.episodes[R.id];
         const ok = !!right[i];
@@ -733,43 +675,7 @@ function play(D, quizPool, root) {
     $('.qz-share', card).addEventListener('click', () => share(text, $('.qz-status', card)));
     $('.qz-again', card).addEventListener('click', () => { state.nte = newNte(); showNte(); focusCard(nteMain); live(`New game. Round 1 of ${ROUNDS}.`); });
     if (fresh && score === ROUNDS) rain(card);
-    live(`${score} out of ${ROUNDS}. Tonight’s Dundie goes to ${title}.`);
-  }
-
-  // ------------------------------------------------ notes under the games
-
-  function notes() {
-    const el = $('#qz-notes', root);
-    if (!el || !P) return;
-    const n = P.rows.length;
-    const cnt = P.count;
-    const top = P.cast[0];
-    const lens = P.rows.map((r) => r.t.split(/\s+/).filter(Boolean).length);
-    const selfNamed = P.rows.filter((r) => new RegExp(`\\b${r.k.split(' ')[0]}\\b`, 'i').test(r.t)).length;
-    const per = issuesPerDeck(P);
-    const firstRepeat = new Date(LAUNCH + per * 864e5).toLocaleDateString('en-CA', { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' });
-    const erinFrom = D.char.Erin ? D.char.Erin.perSeason.findIndex((v) => v > 0) + 1 : 0;
-    const ahead = n - practicePool(P, day).length;
-    const pilot = D.episodes[0];
-    const pw = pilot.kw.slice(0, 5).map((w) => `“${esc(w.w)}”`);
-    el.innerHTML = `<div class="grid g2 qz-notes-grid">
-      <div class="card">
-        <h3 class="card-title">What’s in the filing cabinet</h3>
-        <p class="card-sub">${fmt.int(n)} lines from ${P.cast.length} people, ${Math.min(...lens)} to ${Math.max(...lens)} words each.${selfNamed === 0 ? ' None has the speaker’s own name in it.' : ''}</p>
-        ${hbars(P.cast.map((k) => ({ label: k, v: cnt[k], color: color(k), dot: color(k) })), { href: (r) => (D.charSlug[slug(r.label)] ? `#/character/${slug(r.label)}` : null) })}
-        <p class="qz-note">Answering ${esc(top)} every time gets you about one in ${spell(Math.round(n / cnt[top]))}.</p>
-      </div>
-      <div class="card">
-        <h3 class="card-title">How it works</h3>
-        <div class="qz-prose">
-          <p>No line comes back until the deck runs out, ${fmt.int(per)} days in, on ${esc(firstRepeat)}.</p>
-          <p>The three wrong names also talk in that episode${erinFrom > 1 ? `, so a season ${erinFrom - 1} line won’t offer you Erin, who doesn’t speak until season ${erinFrom}` : ''}.</p>
-          <p>Practice mode skips the next ${AHEAD} issues, ${fmt.int(ahead)} lines, so it can’t give away one you’re about to play.${P.cut ? ` I left out ${fmt.int(P.cut)} lines the fan transcript cuts off at a colon.` : ''}</p>
-          <p>In Name That Episode, <a href="#/episode/${pilot.id}">the pilot</a> comes out as ${pw.slice(0, -1).join(', ')} and ${pw[pw.length - 1]}.</p>
-        </div>
-      </div>
-    </div>`;
-    goes(el);
+    live(`${score} out of ${ROUNDS}. ${title}.`);
   }
 
   // ------------------------------------------------ tabs, keys, clock
@@ -785,7 +691,6 @@ function play(D, quizPool, root) {
     });
     $('#qz-who', root).hidden = name !== 'who';
     $('#qz-nte', root).hidden = name !== 'nte';
-    $$('[data-head]', root).forEach((n) => n.classList.toggle('off', n.dataset.head !== name));
     if (name === 'nte' && !nteStarted) { nteStarted = true; showNte(); }
     if (url) {
       const want = name === 'nte' ? '#/quiz/daily@name-that-episode' : '#/quiz/daily';
