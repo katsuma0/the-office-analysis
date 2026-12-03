@@ -51,7 +51,7 @@ export const ICON = {
 export const PAGE = Object.fromEntries(PAGES.map((p) => [p.key, p]));
 
 // The way to the other games from any game page: the scoreboards and the result cards all end with it.
-export const hubLink = () => `<a class="qz-hub" href="${PAGE.quiz.h}"><span class="qz-hub-t"><b>${esc(PAGE.quiz.name)}</b><small>${esc(PAGE.quiz.sub)}</small></span>${arrow}</a>`;
+export const hubLink = () => `<a class="qz-hub" href="${PAGE.quiz.h}"><span class="qz-hub-t"><b>${esc(PAGE.quiz.name)}</b></span>${arrow}</a>`;
 
 export const crumbs = (here) => `<div class="crumbs"><a href="${PAGE.quiz.h}">${esc(PAGE.quiz.name)}</a><span>/</span><span>${esc(here)}</span></div>`;
 
